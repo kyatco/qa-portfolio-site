@@ -52,11 +52,15 @@ Four separate repos, one per project, so each can be pushed and updated on its o
 - [ ] Optional: self-host Toolshop with Docker (`TARGET=local`), moved to Phase 3
 
 ## Phase 3: Run the tests in GitHub Actions
-Each test repo gets its own workflow; the Lab triggers the workflow in the matching repo.
-- [ ] `.github/workflows/lab-run.yml`: manual trigger with inputs `suite`, `tag`, `runId`, `injectBug`
-- [ ] Web/API job in Docker, Mobile job on the Android emulator
-- [ ] `nightly.yml`: runs everything every night and publishes the "latest report"
-- [ ] **(you)** Turn on Cloudflare **R2** (free tier) and create a bucket for reports, plus an API token saved as a GitHub secret
+Each test repo has its own `.github/workflows/tests.yml` (push, pull request, nightly, manual "Run workflow").
+- [x] Web + API: same Docker container as local, tag filter, "inject bug" (web), run-page summary, artifacts
+- [x] `summary.json` per run (machine-readable result for the Lab), plus a `run_id` input so the Lab can find its run
+- [x] Latest main/nightly report published to GitHub Pages (`https://kyatco.github.io/<repo>/`)
+- [x] Mobile: Android emulator (KVM, cached snapshot) + Maestro, JUnit + screenshots as artifacts
+- [ ] **(you)** In playwright-web-tests and playwright-api-tests: Settings → Pages → Source: **GitHub Actions**
+- [ ] **(you)** Push the 3 test repos and watch the first runs (Actions tab)
+- [ ] Fix anything the first mobile run finds (first time the flows run on a real emulator)
+- [ ] Later (Phase 4): per-run reports in Cloudflare R2 for Lab runs
 
 ## Phase 4: The interactive Lab
 - [ ] `lab-api/`: a Cloudflare Worker with `/api/run`, `/api/status/:id`, `/api/progress`
