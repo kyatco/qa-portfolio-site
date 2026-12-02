@@ -66,6 +66,9 @@ Each test repo has its own `.github/workflows/tests.yml` (push, pull request, ni
 - [ ] Later (Phase 4): per-run reports in Cloudflare R2 for Lab runs
 
 ## Phase 4: The interactive Lab
+> To change how often visitors can run a suite (cooldown, default 1 hour), see **README → Changing the cooldown**:
+> one number, `COOLDOWN_SECONDS`, in `wrangler.jsonc`.
+
 - [ ] `lab-api/`: a Cloudflare Worker with `/api/run`, `/api/status/:id`, `/api/progress`
 - [ ] **(you)** Create a GitHub fine-grained token (actions:write on this repo only) → Worker secret
 - [ ] **(you)** Create a Cloudflare **Turnstile** widget (free) → site key + secret key

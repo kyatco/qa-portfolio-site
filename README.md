@@ -45,7 +45,7 @@ The same Cloudflare Worker serves the site and a small API under `/api/*` (`work
 | Endpoint | What it does |
 |---|---|
 | `GET /api/lab` | Which suites have a queued or running run right now? |
-| `POST /api/run` | Turnstile check → 10-min cooldown per visitor per suite → **one run per suite** check → starts the suite's GitHub workflow |
+| `POST /api/run` | Turnstile check → cooldown per visitor per suite (default 1 hour) → **one run per suite** check → starts the suite's GitHub workflow |
 | `POST /api/cancel` | Cancels a Lab run, identified by its random run ID (push and nightly runs can't be cancelled) |
 | `GET /api/status` | Live steps and log tail of a Lab run; when finished, its result (from the run's `lab-summary` annotation) and a link to that run's report |
 
@@ -53,6 +53,27 @@ The same Cloudflare Worker serves the site and a small API under `/api/*` (`work
 time (no queueing). Before starting a run, that suite's repo is checked for queued or in-progress runs (Lab, push, or
 nightly); if one exists, the request is refused and only that suite's Run button is disabled. Each card shows its
 own live steps, log tail, **Cancel run** button, and result.
+
+### ⏱ Changing the cooldown
+
+A visitor can start **one run per suite per cooldown period** (default **1 hour**). Starting Web doesn't block API or
+Mobile. The value lives in one place, **`wrangler.jsonc`**:
+
+```jsonc
+"vars": {
+  "COOLDOWN_SECONDS": "3600"   // 600 = 10 min, 1800 = 30 min, 3600 = 1 hour, 7200 = 2 hours, 0 = off
+}
+```
+
+1. Edit the number (in seconds) in `wrangler.jsonc`
+2. Commit and push. Cloudflare redeploys in about a minute, and the new cooldown applies from then on
+
+The visitor's message updates automatically ("You can start one web run per hour.", "…per 30 minutes.", and so on).
+
+> - Don't change it in the Cloudflare dashboard: the value in `wrangler.jsonc` overwrites it on every deploy.
+> - Local development uses `COOLDOWN_SECONDS=0` from `.dev.vars` so you can test repeatedly.
+> - The cooldown is tracked per Cloudflare data center (via the Cache API), which is enough to stop casual repeat
+>   clicks. Turnstile and the one-run-per-suite rule are the main protections.
 
 ### Local development
 

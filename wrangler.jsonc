@@ -22,7 +22,9 @@
   "keep_vars": true,
   "vars": {
     "GITHUB_OWNER": "kyatco",
-    "COOLDOWN_SECONDS": "600"
+    // ⏱ Lab cooldown: how long a visitor waits before starting another run of the SAME suite.
+    //    Seconds: 600 = 10 min, 1800 = 30 min, 3600 = 1 hour, 0 = off. Change it here, commit, and push.
+    "COOLDOWN_SECONDS": "3600"
   },
   "observability": { "enabled": true }
 }

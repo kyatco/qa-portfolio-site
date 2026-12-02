@@ -197,7 +197,15 @@ async function verifyTurnstile(env: Env, token: unknown, ip: string | null) {
   return data.success === true;
 }
 
-// Per-visitor cooldown via the Cache API (per data center, no setup needed).
+/** 3600 → "hour", 7200 → "2 hours", 600 → "10 minutes", 90 → "90 seconds". */
+const describeDuration = (sec: number) => {
+  if (sec % 3600 === 0) return sec === 3600 ? 'hour' : `${sec / 3600} hours`;
+  if (sec % 60 === 0) return sec === 60 ? 'minute' : `${sec / 60} minutes`;
+  return `${sec} seconds`;
+};
+
+// Per-visitor, per-suite cooldown via the Cache API (per data center, no setup needed).
+// Length comes from COOLDOWN_SECONDS in wrangler.jsonc.
 const cooldownKey = (ip: string, suite: SuiteKey) =>
   new Request(`https://lab-cooldown.internal/${suite}/${encodeURIComponent(ip)}`);
 
@@ -221,9 +229,9 @@ async function handleRun(request: Request, env: Env) {
     return json({ error: 'Bot check failed. Please try again.' }, 403);
   }
 
-  const cooldown = Number(env.COOLDOWN_SECONDS ?? 600);
+  const cooldown = Number(env.COOLDOWN_SECONDS ?? 3600);
   if (ip && cooldown > 0 && (await caches.default.match(cooldownKey(ip, suite)))) {
-    return json({ error: `You can start one ${suite} run every ${Math.round(cooldown / 60)} minutes.` }, 429);
+    return json({ error: `You can start one ${suite} run per ${describeDuration(cooldown)}. Please try again later.` }, 429);
   }
 
   const active = await findActiveRun(env, suite);
