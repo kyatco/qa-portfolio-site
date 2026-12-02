@@ -1,0 +1,8 @@
+# Copy to .dev.vars for local `npm run lab:dev` (never commit .dev.vars).
+# Fine-grained GitHub token: repos playwright-web-tests, playwright-api-tests, maestro-mobile-tests;
+# permission "Actions: Read and write" (and "Metadata: Read-only", added automatically). Nothing else.
+GITHUB_TOKEN=
+# Cloudflare's official Turnstile TEST secret (always passes). Replace with your real secret in production.
+TURNSTILE_SECRET=1x0000000000000000000000000000000AA
+# Shorter cooldown for local testing
+COOLDOWN_SECONDS=0

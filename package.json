@@ -6,11 +6,15 @@
     "dev": "astro dev",
     "build": "astro build",
     "preview": "astro preview",
-    "astro": "astro"
+    "astro": "astro",
+    "lab:dev": "astro build && wrangler dev --port 8787"
   },
   "dependencies": {
     "@tailwindcss/vite": "^4.3.5",
     "astro": "^5.18.2",
     "tailwindcss": "^4.3.5"
+  },
+  "devDependencies": {
+    "wrangler": "^4.170.0"
   }
 }

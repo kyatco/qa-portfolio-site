@@ -1,14 +1,26 @@
-// Cloudflare Workers config: serves the static Astro build (dist/) as a site.
+// Cloudflare Workers config: serves the static Astro build (dist/) and the Automation Lab API (/api/*).
 // Dashboard settings: build command `npm run build`, deploy command `npx wrangler deploy`.
 // `name` must match the Worker name chosen in the Cloudflare dashboard.
+// Secrets (set in the dashboard → Settings → Variables and Secrets, or `wrangler secret put`):
+//   GITHUB_TOKEN      fine-grained PAT: Actions read+write on the 3 test repos only
+//   TURNSTILE_SECRET  Turnstile widget secret key
 {
   "$schema": "node_modules/wrangler/config-schema.json",
   "name": "qa-portfolio-site",
+  "main": "worker/index.ts",
   "compatibility_date": "2026-12-01",
   // Publish at https://qa-portfolio-site.<subdomain>.workers.dev (keeps the dashboard toggle on after deploys)
   "workers_dev": true,
   "assets": {
     "directory": "./dist",
-    "not_found_handling": "404-page"
-  }
+    "binding": "ASSETS",
+    "not_found_handling": "404-page",
+    // Only /api/* reaches the Worker code; everything else is served straight from dist/
+    "run_worker_first": ["/api/*"]
+  },
+  "vars": {
+    "GITHUB_OWNER": "kyatco",
+    "COOLDOWN_SECONDS": "600"
+  },
+  "observability": { "enabled": true }
 }
