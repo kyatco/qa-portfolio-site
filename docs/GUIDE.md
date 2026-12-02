@@ -34,9 +34,10 @@ Four separate repos, one per project, so each can be pushed and updated on its o
    git push -u origin main
    ```
 3. **(you)** Create a free **Cloudflare** account → *Workers & Pages* → *Create* → *Import a repository* → pick `qa-portfolio-site`
-4. Settings: project name `qa-portfolio-site` (must match `name` in `wrangler.jsonc`), build command `npm run build`,
+4. Settings: Worker name `portfolio` (must match `name` in `wrangler.jsonc`), build command `npm run build`,
    deploy command `npx wrangler deploy`. The output folder and Node version come from `wrangler.jsonc` and `.node-version`.
-5. Deploy. The site is live at `https://qa-portfolio-site.<your-subdomain>.workers.dev`, and every `git push` redeploys it.
+5. Deploy. The site is live at `https://portfolio.katrinayatco.workers.dev` (Worker `portfolio`, account subdomain
+   `katrinayatco`; both renamed from the defaults), and every `git push` redeploys it.
 
 ## Phase 2: Test suites ✅ (done: `playwright-web-tests`, `playwright-api-tests`, `maestro-mobile-tests`)
 - [x] Each suite is its own git repo (own package.json, config, Dockerfile, docker-compose, README)

@@ -6,10 +6,10 @@
 //   TURNSTILE_SECRET  Turnstile widget secret key
 {
   "$schema": "node_modules/wrangler/config-schema.json",
-  "name": "qa-portfolio-site",
+  "name": "portfolio",
   "main": "worker/index.ts",
   "compatibility_date": "2026-12-01",
-  // Publish at https://qa-portfolio-site.<subdomain>.workers.dev (keeps the dashboard toggle on after deploys)
+  // Publish at https://portfolio.katrinayatco.workers.dev (keeps the dashboard toggle on after deploys)
   "workers_dev": true,
   "assets": {
     "directory": "./dist",
