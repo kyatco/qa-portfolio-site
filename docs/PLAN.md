@@ -175,6 +175,10 @@ Old reports are deleted after 7 days (R2 lifecycle rule) so storage stays under 
 
 ## 8. Abuse and cost protection (important, since it's public)
 
+- **One Lab run at a time, across all suites (decided 2026-12-02).** Before dispatching, the Lab Worker checks the
+  3 test repos for any queued or in-progress run. If one exists it refuses (HTTP 409 "busy") and the UI disables every
+  Run button with "A run is in progress", plus a link to it. No queueing. Parallel runs may come later.
+
 - Turnstile on every Run click
 - KV rate limit: max 3 runs per IP per hour and a daily global cap (e.g. 50 runs)
 - GitHub Actions `concurrency: group: lab-${{ inputs.suite }}` so only one run per suite at a time; extra clicks queue or get a "busy, view the latest report" message

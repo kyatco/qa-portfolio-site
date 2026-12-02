@@ -5,10 +5,10 @@ import { labSuites } from '../data/profile';
 <!-- Placeholder for the interactive Automation Lab (built in Phase 4). -->
 <section id="lab" class="section">
   <p class="eyebrow">Automation Lab</p>
-  <h2 class="heading">Don't take my word for it. Run my tests.</h2>
+  <h2 class="heading">Test suites</h2>
   <p class="mt-4 max-w-2xl text-lg text-slate-600 dark:text-slate-400">
-    Pick a suite and run real Playwright and Maestro tests in Docker on GitHub Actions, then open the
-    report: traces, screenshots, and video.
+    Web, API, and mobile suites that run on GitHub Actions every night. Each card links to the latest report
+    and the source code.
   </p>
 
   <div class="mt-10 grid gap-6 sm:grid-cols-2">
@@ -24,6 +24,16 @@ import { labSuites } from '../data/profile';
           </div>
           <p class="mt-3 flex-1 text-[15px]">{s.desc}</p>
           <p class="mt-4 text-xs text-slate-500 dark:text-slate-400">Target: {s.target}</p>
+          {(s.reportUrl || s.repoUrl) && (
+            <div class="mt-3 flex flex-wrap gap-4 text-sm font-medium">
+              {s.reportUrl && (
+                <a href={s.reportUrl} target="_blank" rel="noopener" class="text-accent-700 hover:underline dark:text-accent-400">Latest report ↗</a>
+              )}
+              {s.repoUrl && (
+                <a href={s.repoUrl} target="_blank" rel="noopener" class="text-slate-600 hover:underline dark:text-slate-400">Source ↗</a>
+              )}
+            </div>
+          )}
           <button
             type="button"
             disabled

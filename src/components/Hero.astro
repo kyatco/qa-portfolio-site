@@ -5,7 +5,7 @@ import { profile, stats } from '../data/profile';
 <section id="top" class="section pt-16 pb-12 sm:pt-24">
   <div class="grid items-center gap-12 lg:grid-cols-[1.3fr_1fr]">
     <div>
-      <p class="eyebrow">{profile.title} · {profile.location}</p>
+      <p class="eyebrow">{[profile.title, (profile as { location?: string }).location].filter(Boolean).join(' · ')}</p>
       <h1 class="mt-3 text-4xl font-extrabold tracking-tight text-slate-900 sm:text-6xl dark:text-white">
         {profile.name}
       </h1>

@@ -2,14 +2,14 @@
 
 export const profile = {
   name: 'Katrina Yatco',
-  title: 'Lead Automation Engineer',
+  title: 'Automation Engineer',
   tagline:
     '10+ years building test automation and leading quality across fintech, ERP, banking, retail, and government systems.',
   // location: 'Philippines',
   email: 'katrina.yatco@outlook.com',
   linkedin: 'https://ph.linkedin.com/in/katrina-yatco',
   summary: [
-    'I am a Lead Automation Engineer with over a decade of experience in software testing, test automation, quality leadership, and framework development.',
+    'I am an Automation Engineer with over a decade of experience in software testing, test automation, quality leadership, and framework development.',
     'I design scalable automation for web, mobile, and microservices — from Playwright and Appium BDD frameworks to API contract tests with service virtualization — and wire them into CI/CD so teams ship with confidence.',
     'I have led framework migrations, mentored QA teams, and owned release validation end to end.',
   ],
@@ -135,6 +135,8 @@ export const labSuites = [
     tool: 'Playwright + TypeScript',
     target: 'SauceDemo store',
     desc: 'Login, sorting, cart, and checkout flows with Page Objects, BDD features, traces, and video.',
+    reportUrl: 'https://kyatco.github.io/playwright-web-tests/',
+    repoUrl: 'https://github.com/kyatco/playwright-web-tests',
   },
   {
     key: 'api',
@@ -142,6 +144,8 @@ export const labSuites = [
     tool: 'Playwright request',
     target: 'Toolshop REST API',
     desc: 'Auth, CRUD, schema validation, and negative tests against a Swagger-documented API.',
+    reportUrl: 'https://kyatco.github.io/playwright-api-tests/',
+    repoUrl: 'https://github.com/kyatco/playwright-api-tests',
   },
   {
     key: 'mobile',
@@ -149,6 +153,8 @@ export const labSuites = [
     tool: 'Maestro',
     target: 'Sauce Labs My Demo App (Android)',
     desc: 'Native Android login → catalog → cart → checkout on an emulator in CI.',
+    reportUrl: 'https://kyatco.github.io/maestro-mobile-tests/',
+    repoUrl: 'https://github.com/kyatco/maestro-mobile-tests',
   },
   {
     key: 'mcp',
