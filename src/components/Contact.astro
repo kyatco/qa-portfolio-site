@@ -1,9 +1,11 @@
 ---
-import { profile, education } from '../data/profile';
+import { profile } from '../data/profile';
+// Education is hidden for now (10+ years of QA experience speaks louder). To show it again, import
+// `education` here and uncomment the card below.
 ---
 
 <section id="contact" class="section">
-  <div class="grid gap-6 md:grid-cols-[2fr_1fr]">
+  <div class="grid gap-6">
     <div class="card">
       <p class="eyebrow">Contact</p>
       <h2 class="mt-2 text-3xl font-bold tracking-tight text-slate-900 dark:text-white">Let's build quality together.</h2>
@@ -22,11 +24,13 @@ import { profile, education } from '../data/profile';
       </div>
     </div>
 
+    {/*
     <div class="card">
       <p class="eyebrow">Education</p>
       <h3 class="mt-3 font-semibold text-slate-900 dark:text-white">{education.degree}</h3>
       <p class="mt-1 text-sm text-slate-500 dark:text-slate-400">{education.school}</p>
     </div>
+    */}
   </div>
 
   <footer class="mt-16 text-center text-xs text-slate-500 dark:text-slate-500">
