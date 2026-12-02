@@ -131,7 +131,11 @@ async function logTail(env: Env, suite: SuiteKey, jobId: number, lines = 30): Pr
       .map((l) => l.replace(/^\d{4}-\d\d-\d\dT[\d:.]+Z\s?/, '').replace(/\x1b\[[0-9;]*m/g, '').trimEnd());
     // Show the end of the TEST step, not the post-test housekeeping (ownership fix, summary, uploads, cleanup).
     const after = all.findIndex((l) => /^##\[group\]Run (sudo chown|node scripts\/ci-summary)/.test(l));
-    return (after > 0 ? all.slice(0, after) : all)
+    let testLog = after > 0 ? all.slice(0, after) : all;
+    // Mobile: the emulator shuts down inside the same step; stop at the line ci-run.sh prints after Maestro.
+    const maestroEnd = testLog.findIndex((l) => /maestro exit code: \d+/.test(l));
+    if (maestroEnd >= 0) testLog = testLog.slice(0, maestroEnd + 1);
+    return testLog
       .filter((l) => l && !/^##\[(group|endgroup)\]|^::(add-mask|notice|error|warning)|^\[command\]/.test(l))
       .slice(-lines);
   } catch {
