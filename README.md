@@ -45,7 +45,7 @@ The same Cloudflare Worker serves the site and a small API under `/api/*` (`work
 | Endpoint | What it does |
 |---|---|
 | `GET /api/lab` | Which suites have a queued or running run right now? |
-| `POST /api/run` | Turnstile check → cooldown per visitor per suite (default 1 hour) → **one run per suite** check → starts the suite's GitHub workflow |
+| `POST /api/run` | Turnstile check → **one run per suite** check → cooldown since the suite's latest GitHub run (default 1 hour) → starts the suite's GitHub workflow |
 | `POST /api/cancel` | Cancels a Lab run, identified by its random run ID (push and nightly runs can't be cancelled) |
 | `GET /api/status` | Live steps and log tail of a Lab run; when finished, its result (from the run's `lab-summary` annotation) and a link to that run's report |
 
@@ -56,8 +56,9 @@ own live steps, log tail, **Cancel run** button, and result.
 
 ### ⏱ Changing the cooldown
 
-A visitor can start **one run per suite per cooldown period** (default **1 hour**). Starting Web doesn't block API or
-Mobile. The value lives in one place, **`wrangler.jsonc`**:
+Each suite can run **once per cooldown period** (default **1 hour**), counted from that suite's **latest GitHub run**
+(a Lab run, a push, or the nightly run). It's the same for every visitor, and starting Web doesn't block API or Mobile.
+The value lives in one place, **`wrangler.jsonc`**:
 
 ```jsonc
 "vars": {
@@ -73,8 +74,8 @@ each card shows one live countdown line ("⏳ One Web run per hour · next run i
 
 > - Don't change it in the Cloudflare dashboard: the value in `wrangler.jsonc` overwrites it on every deploy.
 > - Local development uses `COOLDOWN_SECONDS=0` from `.dev.vars` so you can test repeatedly.
-> - The cooldown is tracked per Cloudflare data center (via the Cache API), which is enough to stop casual repeat
->   clicks. Turnstile and the one-run-per-suite rule are the main protections.
+> - The cooldown is read from GitHub's run history (`/api/lab` → `cooldowns`), so every visitor sees the same
+>   countdown, and it can't be bypassed by switching browsers or networks.
 
 ### Local development
 

@@ -11,8 +11,8 @@ const turnstileTestKey = '1x00000000000000000000AA';
   <p class="eyebrow">Automation Lab</p>
   <h2 class="heading">Run my tests.</h2>
   <p class="mt-4 max-w-2xl text-lg text-slate-600 dark:text-slate-400">
-    Web, API, and mobile suites that run on GitHub Actions every night. Start a run here, or open the latest
-    report and the source code.
+    Web, API, and mobile suites that run on GitHub Actions. Start a run here and watch it live, or open the
+    latest report and the source code.
   </p>
 
   <!-- Lab-wide notice (availability, bot check). Each card shows its own run status below. -->
@@ -173,22 +173,17 @@ const turnstileTestKey = '1x00000000000000000000AA';
     p.innerHTML = html;
   }
 
-  // ---------- Cooldown countdown (per visitor, per suite; the Worker reports the end time) ----------
-  const COOLDOWN_KEY = 'lab-cooldown';
-  const cooldownUntil: Partial<Record<Suite, number>> = (() => { try { return JSON.parse(localStorage.getItem(COOLDOWN_KEY) ?? '{}') ?? {}; } catch { return {}; } })();
-  const LEN_KEY = 'lab-cooldown-len';
-  const cooldownLen: Partial<Record<Suite, number>> = (() => { try { return JSON.parse(localStorage.getItem(LEN_KEY) ?? '{}') ?? {}; } catch { return {}; } })();
+  // ---------- Cooldown countdown (per suite, the same for every visitor) ----------
+  // The Worker computes it from the suite's latest GitHub run (/api/lab → cooldowns), refreshed every 30s.
+  const cooldownUntil: Partial<Record<Suite, number>> = {};
+  const cooldownLen: Partial<Record<Suite, number>> = {};
   /** 3600 → "hour", 7200 → "2 hours", 1800 → "30 minutes" (matches the Worker's wording). */
   const per = (sec: number) =>
     sec % 3600 === 0 ? (sec === 3600 ? 'hour' : `${sec / 3600} hours`)
       : sec % 60 === 0 ? (sec === 60 ? 'minute' : `${sec / 60} minutes`)
       : `${sec} seconds`;
-  const saveCooldown = () => {
-    try {
-      localStorage.setItem(COOLDOWN_KEY, JSON.stringify(cooldownUntil));
-      localStorage.setItem(LEN_KEY, JSON.stringify(cooldownLen));
-    } catch {}
-  };
+  const saveCooldown = () => {};
+  try { localStorage.removeItem('lab-cooldown'); localStorage.removeItem('lab-cooldown-len'); } catch {} // old per-browser keys
   const coolingDown = (s: Suite) => (cooldownUntil[s] ?? 0) > Date.now();
   const clock = (ms: number) => {
     const t = Math.max(0, Math.ceil(ms / 1000));
@@ -208,7 +203,7 @@ const turnstileTestKey = '1x00000000000000000000AA';
     for (const s of SUITES) {
       const el = card(s).querySelector<HTMLElement>('.lab-cooldown')!;
       const left = (cooldownUntil[s] ?? 0) - Date.now();
-      if (left > 0 && !tracking[s]) {
+      if (left > 0 && !tracking[s] && !busy[s]) {
         const len = cooldownLen[s];
         el.textContent = len
           ? `⏳ One ${NAMES[s]} run per ${per(len)} · next run in ${clock(left)}`
@@ -267,7 +262,20 @@ const turnstileTestKey = '1x00000000000000000000AA';
         notice.textContent = res.status === 503 ? 'Live runs are being set up. Meanwhile, open the latest reports below.' : 'Live runs are unavailable right now. The latest reports are below.';
         return setButtons();
       }
-      const data = (await res.json()) as { suites: Record<Suite, Active | null> };
+      const data = (await res.json()) as {
+        suites: Record<Suite, Active | null>;
+        cooldowns?: Record<Suite, number | null>;
+        cooldownSeconds?: number;
+      };
+      for (const s of SUITES) {
+        const until = data.cooldowns?.[s];
+        if (until && until > Date.now()) {
+          cooldownUntil[s] = until;
+          if (data.cooldownSeconds) cooldownLen[s] = data.cooldownSeconds;
+        } else {
+          delete cooldownUntil[s];
+        }
+      }
       available = true;
       notice.innerHTML = '✅ Suites can run in parallel; each suite runs one at a time. Pick a suite and press <b>Run</b>.';
       for (const s of SUITES) {

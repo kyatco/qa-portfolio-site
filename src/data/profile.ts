@@ -92,11 +92,12 @@ export const caseStudies = [
     impact: 'Faster, more maintainable regression runs and a framework the whole team could contribute to.',
   },
   {
-    title: 'Web ↔ Android end-to-end testing',
-    problem: 'Key ERP workflows crossed the web app and the Android app, and no single test covered both.',
+    title: 'Web, mobile & API integration testing',
+    problem:
+      'ERP transactions moved between the web app, the Android app, and other systems through APIs, but each part was tested on its own.',
     approach:
-      'Integrated Playwright with Appium so one scenario could act on the web, then verify on Android (and back), with API calls for test data setup.',
-    impact: 'Real user journeys tested end to end across platforms instead of in isolated silos.',
+      'Combined Playwright and Appium in one end-to-end flow: a transaction starts on the web, is updated in the Android app, then is verified again on the web. Added API steps that push data from another application and confirm it shows up correctly in the ERP app.',
+    impact: 'Complete business workflows validated across web, mobile, and connected systems, not in isolated silos.',
   },
   {
     title: 'Service virtualization for fintech APIs',

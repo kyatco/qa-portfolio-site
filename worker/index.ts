@@ -1,7 +1,7 @@
 /**
  * Automation Lab API — runs in the same Cloudflare Worker that serves the static site.
  *
- *   GET  /api/lab                       → { suites: { web|api|mobile: active run or null } }
+ *   GET  /api/lab                       → { suites: {suite: active run|null}, cooldowns: {suite: next-run time|null} }
  *   POST /api/run    { suite, tag, injectBug, turnstileToken } → 202 { runId } | 409 busy | 429 cooldown
  *   GET  /api/status?suite=&runId=      → progress of a Lab run, plus its result summary when finished
  *   POST /api/cancel { suite, runId }   → cancels a Lab run (only Lab runs, identified by their random runId)
@@ -77,25 +77,46 @@ const repoPath = (env: Env, suite: SuiteKey) => `/repos/${env.GITHUB_OWNER ?? 'k
 
 /** The queued/running run in one suite's repo, or null. */
 async function findActiveRun(env: Env, suite: SuiteKey) {
-  const data = (await gh(env, `${repoPath(env, suite)}/actions/runs?per_page=5`)) as { workflow_runs: Run[] };
-  const run = data.workflow_runs.find((r) => ACTIVE.has(r.status));
-  if (!run) return null;
-  const labId = run.display_title.match(/^Lab run (\S+)/)?.[1] ?? null;
-  return {
-    suite,
-    status: run.status,
-    url: run.html_url,
-    startedAt: run.run_started_at ?? run.created_at,
-    kind: labId ? 'lab' : run.event === 'schedule' ? 'nightly' : run.event === 'push' ? 'push' : run.event,
-    runId: labId,
-  };
+  return (await suiteState(env, suite)).active;
 }
 
-/** Active run (or null) for every suite. */
+/**
+ * One suite's state from its GitHub run history (same answer for every visitor):
+ *  - active:        the queued/running run, if any
+ *  - cooldownUntil: when the next run may start = latest run's start + COOLDOWN_SECONDS (null if already allowed)
+ */
+async function suiteState(env: Env, suite: SuiteKey) {
+  const data = (await gh(env, `${repoPath(env, suite)}/actions/workflows/${WORKFLOW}/runs?per_page=5`)) as { workflow_runs: Run[] };
+  const runs = data.workflow_runs;
+  const run = runs.find((r) => ACTIVE.has(r.status));
+  const labId = run?.display_title.match(/^Lab run (\S+)/)?.[1] ?? null;
+  const active = run
+    ? {
+        suite,
+        status: run.status,
+        url: run.html_url,
+        startedAt: run.run_started_at ?? run.created_at,
+        kind: labId ? 'lab' : run.event === 'schedule' ? 'nightly' : run.event === 'push' ? 'push' : run.event,
+        runId: labId,
+      }
+    : null;
+  const cooldown = cooldownSeconds(env);
+  const latest = runs[0];
+  const until = latest && cooldown > 0 ? Date.parse(latest.created_at) + cooldown * 1000 : 0;
+  return { active, cooldownUntil: until > Date.now() ? until : null };
+}
+
+const cooldownSeconds = (env: Env) => Number(env.COOLDOWN_SECONDS ?? 3600);
+
+/** Active run and cooldown for every suite. */
 async function labState(env: Env) {
   const keys = Object.keys(SUITES) as SuiteKey[];
-  const runs = await Promise.all(keys.map((k) => findActiveRun(env, k)));
-  return Object.fromEntries(keys.map((k, i) => [k, runs[i]])) as Record<SuiteKey, Awaited<ReturnType<typeof findActiveRun>>>;
+  const states = await Promise.all(keys.map((k) => suiteState(env, k)));
+  return {
+    suites: Object.fromEntries(keys.map((k, i) => [k, states[i].active])),
+    cooldowns: Object.fromEntries(keys.map((k, i) => [k, states[i].cooldownUntil])),
+    cooldownSeconds: cooldownSeconds(env),
+  };
 }
 
 /** Find a Lab run by the run_id we gave it (the workflow's run-name is "Lab run <run_id>"). */
@@ -226,10 +247,7 @@ const describeDuration = (sec: number) => {
   return `${sec} seconds`;
 };
 
-// Per-visitor, per-suite cooldown via the Cache API (per data center, no setup needed).
-// Length comes from COOLDOWN_SECONDS in wrangler.jsonc.
-const cooldownKey = (ip: string, suite: SuiteKey) =>
-  new Request(`https://lab-cooldown.internal/${suite}/${encodeURIComponent(ip)}`);
+// Cooldown: one run per suite per COOLDOWN_SECONDS, counted from the suite's latest GitHub run (see suiteState).
 
 // ---------- handlers ----------
 
@@ -252,24 +270,18 @@ async function handleRun(request: Request, env: Env) {
     return json({ error: `Bot check failed (${turnstileErrors.join(', ')}). Please try again.`, codes: turnstileErrors }, 403);
   }
 
-  const cooldown = Number(env.COOLDOWN_SECONDS ?? 3600);
-  const cached = ip && cooldown > 0 ? await caches.default.match(cooldownKey(ip, suite)) : undefined;
-  if (cached) {
-    // The cached body holds the cooldown's end time (ms), so the page can show a countdown.
-    let until = Number(await cached.text());
-    // Older entries stored "1" instead of an end time: assume the full cooldown for those.
-    if (!Number.isFinite(until) || until < 1e12) until = Date.now() + cooldown * 1000;
-    const retryAfter = Math.max(1, Math.ceil((until - Date.now()) / 1000));
+  const cooldown = cooldownSeconds(env);
+  const { active, cooldownUntil } = await suiteState(env, suite);
+  if (active) {
+    return json({ error: `A ${suite} run is already in progress. Please wait for it to finish.`, busy: true, active }, 409);
+  }
+  if (cooldownUntil) {
+    const retryAfter = Math.max(1, Math.ceil((cooldownUntil - Date.now()) / 1000));
     return json(
       { error: `You can start one ${suite} run per ${describeDuration(cooldown)}.`, retryAfter, cooldownSeconds: cooldown },
       429,
       { 'retry-after': String(retryAfter) },
     );
-  }
-
-  const active = await findActiveRun(env, suite);
-  if (active) {
-    return json({ error: `A ${suite} run is already in progress. Please wait for it to finish.`, busy: true, active }, 409);
   }
 
   const runId = `${Date.now().toString(36)}${crypto.randomUUID().slice(0, 4)}`;
@@ -280,13 +292,7 @@ async function handleRun(request: Request, env: Env) {
     body: JSON.stringify({ ref: 'main', inputs }),
   });
 
-  if (ip && cooldown > 0) {
-    await caches.default.put(
-      cooldownKey(ip, suite),
-      new Response(String(Date.now() + cooldown * 1000), { headers: { 'cache-control': `max-age=${cooldown}` } }),
-    );
-  }
-  return json({ runId, suite, tag, injectBug, cooldownSeconds: ip ? cooldown : 0 }, 202);
+  return json({ runId, suite, tag, injectBug, cooldownSeconds: cooldown }, 202);
 }
 
 async function handleCancel(request: Request, env: Env) {
@@ -353,7 +359,7 @@ function mockStatus(runId: string, suite: SuiteKey) {
   };
 }
 async function handleMock(request: Request, url: URL, env: Env) {
-  if (url.pathname === '/api/lab') return json({ suites: { web: null, api: null, mobile: null } });
+  if (url.pathname === '/api/lab') return json({ suites: { web: null, api: null, mobile: null }, cooldowns: { web: null, api: null, mobile: null }, cooldownSeconds: Number(env.COOLDOWN_SECONDS ?? 0) });
   if (url.pathname === '/api/cancel') return json({ cancelling: true }, 202);
   if (url.pathname === '/api/run' && request.method === 'POST') {
     const body = (await request.json()) as { suite?: string; injectBug?: boolean };
@@ -375,7 +381,7 @@ export default {
     try {
       if (env.LAB_MOCK === '1') return await handleMock(request, url, env);
       if (!env.GITHUB_TOKEN) return json({ error: 'Lab is not configured yet.' }, 503);
-      if (url.pathname === '/api/lab' && request.method === 'GET') return json({ suites: await labState(env) });
+      if (url.pathname === '/api/lab' && request.method === 'GET') return json(await labState(env));
       if (url.pathname === '/api/cancel' && request.method === 'POST') return await handleCancel(request, env);
       if (url.pathname === '/api/run' && request.method === 'POST') return await handleRun(request, env);
       if (url.pathname === '/api/status' && request.method === 'GET') return await handleStatus(url, env);
