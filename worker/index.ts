@@ -126,12 +126,13 @@ async function logTail(env: Env, suite: SuiteKey, jobId: number, lines = 30): Pr
       },
     });
     if (!res.ok) return null;
-    const text = await res.text();
-    return text
-      .slice(-60_000)
+    const all = (await res.text())
       .split('\n')
-      .map((l) => l.replace(/^\d{4}-\d\d-\d\dT[\d:.]+Z\s?/, '').replace(/\x1b\[[0-9;]*m/g, '').trimEnd())
-      .filter((l) => l && !/^##\[(group|endgroup)\]|^::(add-mask|notice|error|warning)/.test(l))
+      .map((l) => l.replace(/^\d{4}-\d\d-\d\dT[\d:.]+Z\s?/, '').replace(/\x1b\[[0-9;]*m/g, '').trimEnd());
+    // Show the end of the TEST step, not the post-test housekeeping (ownership fix, summary, uploads, cleanup).
+    const after = all.findIndex((l) => /^##\[group\]Run (sudo chown|node scripts\/ci-summary)/.test(l));
+    return (after > 0 ? all.slice(0, after) : all)
+      .filter((l) => l && !/^##\[(group|endgroup)\]|^::(add-mask|notice|error|warning)|^\[command\]/.test(l))
       .slice(-lines);
   } catch {
     return null;
