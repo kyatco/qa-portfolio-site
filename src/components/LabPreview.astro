@@ -235,33 +235,84 @@ const turnstileTestKey = '1x00000000000000000000AA';
     setButtons();
   }
 
-  // ---------- Live progress (steps + log tail) ----------
-  const stepIcon = (st: Step) =>
-    st.status === 'completed'
-      ? st.conclusion === 'success' ? '<span class="text-accent-600 dark:text-accent-400">✓</span>'
-        : st.conclusion === 'skipped' ? '<span class="text-slate-400">–</span>'
-        : st.conclusion === 'cancelled' ? '<span class="text-slate-400">■</span>'
-        : '<span class="text-red-600 dark:text-red-400">✗</span>'
-      : st.status === 'in_progress' ? '<span class="animate-pulse text-amber-500">●</span>'
-      : '<span class="text-slate-400">○</span>';
+  // ---------- Console window (steps + log tail), minimizable ----------
+  const MIN_KEY = 'lab-console-min';
+  const minimized: Partial<Record<Suite, boolean>> = (() => { try { return JSON.parse(localStorage.getItem(MIN_KEY) ?? '{}') ?? {}; } catch { return {}; } })();
+  const saveMin = () => { try { localStorage.setItem(MIN_KEY, JSON.stringify(minimized)); } catch {} };
 
-  function progressHtml(st: Status, done: boolean) {
+  const glyph = (st: Step) =>
+    st.status === 'completed'
+      ? st.conclusion === 'success' ? ['✓', 'text-emerald-400']
+        : st.conclusion === 'skipped' ? ['–', 'text-slate-500']
+        : st.conclusion === 'cancelled' ? ['■', 'text-slate-500']
+        : ['✗', 'text-red-400']
+      : st.status === 'in_progress' ? ['●', 'animate-pulse text-amber-300']
+      : ['○', 'text-slate-600'];
+
+  /** Overall state shown in the console title bar. */
+  function phase(st: Status, done: boolean): { text: string; cls: string } {
+    if (done) {
+      if (st.conclusion === 'success') return { text: '✓ passed', cls: 'bg-emerald-500/15 text-emerald-300' };
+      if (st.conclusion === 'cancelled') return { text: '■ cancelled', cls: 'bg-slate-500/20 text-slate-300' };
+      return { text: '✗ failed', cls: 'bg-red-500/15 text-red-300' };
+    }
+    const steps = st.steps ?? [];
+    if (st.state === 'starting' || st.state === 'queued') return { text: '◌ queued', cls: 'bg-slate-500/20 text-slate-300' };
+    if (steps.length && steps.every((x) => x.status === 'completed')) return { text: '● publishing report', cls: 'bg-sky-500/15 text-sky-300' };
+    return { text: '● running', cls: 'bg-amber-500/15 text-amber-300' };
+  }
+
+  /** Colour log lines like a terminal: failures red, passes green, headers dim. */
+  const logLine = (l: string) => {
+    const e = esc(l);
+    if (/(✘|✗|\bfailed\b|\bError\b|\[Failed\]|exit code: [1-9])/i.test(l)) return `<span class="text-red-300">${e}</span>`;
+    if (/(✓|\bpassed\b|\[Passed\]|exit code: 0|Success)/.test(l)) return `<span class="text-emerald-300">${e}</span>`;
+    if (/^(==|\$ |Running \d+ tests|> )/.test(l.trim())) return `<span class="text-sky-300">${e}</span>`;
+    return e;
+  };
+
+  function consoleHtml(s: Suite, label: string, st: Status, done: boolean) {
     const steps = st.steps ?? [];
     const log = st.log ?? [];
-    return (
-      (steps.length
-        ? `<ol class="mt-3 space-y-0.5">${steps.map((x) => `<li class="flex gap-2">${stepIcon(x)}<span class="${x.status === 'in_progress' ? 'font-medium' : ''}">${esc(x.name)}</span></li>`).join('')}</ol>`
-        : '') +
-      (steps.length || done
-        ? `<details class="mt-3" ${done ? '' : 'open'}>
-             <summary class="cursor-pointer select-none font-medium">Log ${done ? '' : '(live)'} · last ${log.length || 0} lines</summary>
-             ${log.length
-               ? `<pre class="mt-2 max-h-72 overflow-auto whitespace-pre-wrap break-words rounded-lg bg-slate-900 p-3 font-mono text-xs leading-5 text-slate-200">${esc(log.join('\n'))}</pre>`
-               : `<p class="mt-2 text-slate-500 dark:text-slate-400">GitHub shares this job's log when it finishes. Steps above update live.</p>`}
-           </details>`
-        : '') +
-      (st.jobUrl ? `<p class="mt-2">${link(st.jobUrl, 'Open full log on GitHub ↗')}</p>` : '')
-    );
+    const ph = phase(st, done);
+    const min = Boolean(minimized[s]);
+    const stepsHtml = steps.length
+      ? steps.map((x) => {
+          const [g, c] = glyph(x);
+          const note = x.status === 'in_progress' ? '<span class="ml-auto pl-3 text-amber-300/80">running…</span>' : '';
+          return `<div class="flex gap-2"><span class="${c} w-3 shrink-0">${g}</span><span class="${x.status === 'queued' ? 'text-slate-500' : x.status === 'in_progress' ? 'text-white' : ''}">${esc(x.name)}</span>${note}</div>`;
+        }).join('')
+      : `<div class="text-slate-500">$ waiting for GitHub Actions to pick up the run…</div>`;
+    const logHtml = log.length
+      ? `<pre class="whitespace-pre-wrap break-words font-mono text-[12px] leading-5">${log.map(logLine).join('\n')}</pre>`
+      : `<div class="text-slate-500"># GitHub shares the job log when the job finishes. Steps above update live.</div>`;
+    return `
+      <div class="lab-console mt-3 overflow-hidden rounded-xl border border-slate-800 bg-[#0b1020] [color-scheme:dark] [scrollbar-color:#334155_transparent] [scrollbar-width:thin] font-mono text-[12px] leading-5 text-slate-300 shadow-sm" data-console="${s}">
+        <div class="flex items-center gap-2 border-b border-slate-800 bg-slate-900/90 px-3 py-2">
+          <span class="flex shrink-0 gap-1.5" aria-hidden="true"><i class="h-2.5 w-2.5 rounded-full bg-red-400/80"></i><i class="h-2.5 w-2.5 rounded-full bg-yellow-400/80"></i><i class="h-2.5 w-2.5 rounded-full bg-green-400/80"></i></span>
+          <span class="ml-1 truncate text-slate-400">${esc(label.toLowerCase())} — github actions</span>
+          <span class="ml-auto shrink-0 rounded-full px-2 py-0.5 text-[11px] font-semibold ${ph.cls}">${ph.text}</span>
+          <button type="button" data-min="${s}" class="shrink-0 rounded px-1.5 text-slate-400 hover:bg-slate-800 hover:text-white" aria-expanded="${!min}" title="${min ? 'Expand console' : 'Minimize console'}">${min ? '▢' : '—'}</button>
+        </div>
+        <div class="console-body max-h-80 overflow-auto px-3 py-2 ${min ? 'hidden' : ''}">
+          <div class="mb-1 text-slate-500">$ steps</div>
+          ${stepsHtml}
+          <div class="my-2 border-t border-dashed border-slate-700"></div>
+          <div class="mb-1 text-slate-500">$ log${log.length ? ` · last ${log.length} lines` : ''}${done ? '' : ' (live)'}</div>
+          ${logHtml}
+          ${st.jobUrl ? `<div class="mt-2"><a href="${esc(st.jobUrl)}" target="_blank" rel="noopener" class="text-sky-300 hover:underline">$ open full log on GitHub ↗</a></div>` : ''}
+        </div>
+      </div>`;
+  }
+
+  function toggleConsole(s: Suite, btn: HTMLButtonElement) {
+    minimized[s] = !minimized[s];
+    saveMin();
+    const body = btn.closest('.lab-console')?.querySelector('.console-body');
+    body?.classList.toggle('hidden', minimized[s]);
+    btn.textContent = minimized[s] ? '▢' : '—';
+    btn.title = minimized[s] ? 'Expand console' : 'Minimize console';
+    btn.setAttribute('aria-expanded', String(!minimized[s]));
   }
 
   const cancelBtn = (s: Suite) =>
@@ -277,15 +328,22 @@ const turnstileTestKey = '1x00000000000000000000AA';
       if (!res.ok) throw new Error(st.error ?? 'status failed');
 
       if (st.state !== 'completed') {
-        const what = st.state === 'starting' ? 'Starting on GitHub Actions…' : st.state === 'queued' ? 'Queued on GitHub Actions…' : `Running${st.step ? `: ${esc(st.step)}` : '…'}`;
-        const scroll = panel(s).querySelector('pre')?.scrollTop;
+        const steps = st.steps ?? [];
+        const publishing = steps.length > 0 && steps.every((x) => x.status === 'completed');
+        const what = st.state === 'starting' ? 'Starting on GitHub Actions…'
+          : st.state === 'queued' ? 'Queued on GitHub Actions…'
+          : publishing ? 'Tests finished, publishing the report…'
+          : `Running${st.step ? `: ${esc(st.step)}` : '…'}`;
+        const prev = panel(s).querySelector<HTMLElement>('.console-body');
+        const stick = !prev || prev.scrollTop + prev.clientHeight >= prev.scrollHeight - 24;
+        const keep = prev?.scrollTop ?? 0;
         setPanel(
           s,
           `<div class="flex flex-wrap items-center justify-between gap-2"><p>▶️ <b>${t.label}</b>: ${what} ${st.startedAt ? `(${elapsed(st.startedAt)})` : ''}</p>${cancelBtn(s)}</div>` +
-            progressHtml(st, false),
+            consoleHtml(s, t.label, st, false),
         );
-        const pre = panel(s).querySelector('pre');
-        if (pre) pre.scrollTop = scroll ?? pre.scrollHeight;
+        const body = panel(s).querySelector<HTMLElement>('.console-body');
+        if (body) body.scrollTop = stick ? body.scrollHeight : keep;
         return void setTimeout(() => pollRun(s), 5000);
       }
       showResult(s, t.label, st);
@@ -317,7 +375,7 @@ const turnstileTestKey = '1x00000000000000000000AA';
               .map((f) => `<li>${esc(f.title ?? f.name ?? '')}${f.error ? `<br><span class="text-slate-500 dark:text-slate-400">${esc(f.error.slice(0, 140))}</span>` : ''}</li>`)
               .join('')}</ul></div>`
           : '') +
-        progressHtml(st, true),
+        consoleHtml(s, label, st, true),
     );
     delete tracking[s];
     showingResult[s] = true;
@@ -390,8 +448,11 @@ const turnstileTestKey = '1x00000000000000000000AA';
 
   for (const s of SUITES) runBtn(s).addEventListener('click', () => startRun(s));
   lab.addEventListener('click', (e) => {
-    const btn = (e.target as HTMLElement).closest<HTMLButtonElement>('[data-cancel]');
-    if (btn) cancelRun(btn.dataset.cancel as Suite, btn);
+    const target = e.target as HTMLElement;
+    const cancel = target.closest<HTMLButtonElement>('[data-cancel]');
+    if (cancel) return cancelRun(cancel.dataset.cancel as Suite, cancel);
+    const min = target.closest<HTMLButtonElement>('[data-min]');
+    if (min) toggleConsole(min.dataset.min as Suite, min);
   });
 
   // Resume tracking after a page refresh
