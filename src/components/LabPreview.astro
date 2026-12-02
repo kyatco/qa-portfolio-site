@@ -240,73 +240,95 @@ const turnstileTestKey = '1x00000000000000000000AA';
   const minimized: Partial<Record<Suite, boolean>> = (() => { try { return JSON.parse(localStorage.getItem(MIN_KEY) ?? '{}') ?? {}; } catch { return {}; } })();
   const saveMin = () => { try { localStorage.setItem(MIN_KEY, JSON.stringify(minimized)); } catch {} };
 
+  // Theme-aware colours: light console on light pages, dark terminal on dark pages.
   const glyph = (st: Step) =>
     st.status === 'completed'
-      ? st.conclusion === 'success' ? ['✓', 'text-emerald-400']
-        : st.conclusion === 'skipped' ? ['–', 'text-slate-500']
-        : st.conclusion === 'cancelled' ? ['■', 'text-slate-500']
-        : ['✗', 'text-red-400']
-      : st.status === 'in_progress' ? ['●', 'animate-pulse text-amber-300']
-      : ['○', 'text-slate-600'];
+      ? st.conclusion === 'success' ? ['✓', 'text-emerald-600 dark:text-emerald-400']
+        : st.conclusion === 'skipped' ? ['–', 'text-slate-400 dark:text-slate-500']
+        : st.conclusion === 'cancelled' ? ['■', 'text-slate-400 dark:text-slate-500']
+        : ['✗', 'text-red-600 dark:text-red-400']
+      : st.status === 'in_progress' ? ['●', 'animate-pulse text-amber-500 dark:text-amber-300']
+      : ['○', 'text-slate-300 dark:text-slate-600'];
 
   /** Overall state shown in the console title bar. */
   function phase(st: Status, done: boolean): { text: string; cls: string } {
     if (done) {
-      if (st.conclusion === 'success') return { text: '✓ passed', cls: 'bg-emerald-500/15 text-emerald-300' };
-      if (st.conclusion === 'cancelled') return { text: '■ cancelled', cls: 'bg-slate-500/20 text-slate-300' };
-      return { text: '✗ failed', cls: 'bg-red-500/15 text-red-300' };
+      if (st.conclusion === 'success') return { text: '✓ passed', cls: 'bg-emerald-500/15 text-emerald-700 dark:text-emerald-300' };
+      if (st.conclusion === 'cancelled') return { text: '■ cancelled', cls: 'bg-slate-500/15 text-slate-600 dark:text-slate-300' };
+      return { text: '✗ failed', cls: 'bg-red-500/15 text-red-700 dark:text-red-300' };
     }
     const steps = st.steps ?? [];
-    if (st.state === 'starting' || st.state === 'queued') return { text: '◌ queued', cls: 'bg-slate-500/20 text-slate-300' };
-    if (steps.length && steps.every((x) => x.status === 'completed')) return { text: '● publishing report', cls: 'bg-sky-500/15 text-sky-300' };
-    return { text: '● running', cls: 'bg-amber-500/15 text-amber-300' };
+    if (st.state === 'starting' || st.state === 'queued') return { text: '◌ queued', cls: 'bg-slate-500/15 text-slate-600 dark:text-slate-300' };
+    if (steps.length && steps.every((x) => x.status === 'completed')) return { text: '● publishing report', cls: 'bg-sky-500/15 text-sky-700 dark:text-sky-300' };
+    return { text: '● running', cls: 'bg-amber-500/15 text-amber-700 dark:text-amber-300' };
   }
 
-  /** Colour log lines like a terminal: failures red, passes green, headers dim. */
+  /** Colour log lines like a terminal: failures red, passes green, headers blue. */
   const logLine = (l: string) => {
     const e = esc(l);
-    if (/(✘|✗|\bfailed\b|\bError\b|\[Failed\]|exit code: [1-9])/i.test(l)) return `<span class="text-red-300">${e}</span>`;
-    if (/(✓|\bpassed\b|\[Passed\]|exit code: 0|Success)/.test(l)) return `<span class="text-emerald-300">${e}</span>`;
-    if (/^(==|\$ |Running \d+ tests|> )/.test(l.trim())) return `<span class="text-sky-300">${e}</span>`;
+    if (/(✘|✗|\bfailed\b|\bError\b|\[Failed\]|exit code: [1-9])/i.test(l)) return `<span class="text-red-700 dark:text-red-300">${e}</span>`;
+    if (/(✓|\bpassed\b|\[Passed\]|exit code: 0|Success)/.test(l)) return `<span class="text-emerald-700 dark:text-emerald-300">${e}</span>`;
+    if (/^(==|\$ |Running \d+ tests|> )/.test(l.trim())) return `<span class="text-sky-700 dark:text-sky-300">${e}</span>`;
     return e;
   };
+
+  /** The step whose log tail we show: the one that runs the tests. */
+  const TEST_STEP = /^Run (Playwright|Maestro)/;
+  const logOpen: Partial<Record<Suite, boolean>> = {}; // collapsible log inside the test step
 
   function consoleHtml(s: Suite, label: string, st: Status, done: boolean) {
     const steps = st.steps ?? [];
     const log = st.log ?? [];
     const ph = phase(st, done);
     const min = minimized[s] ?? true; // starts minimized; remembers if the visitor expands it
+    const testIdx = steps.findIndex((x) => TEST_STEP.test(x.name));
+    const open = Boolean(logOpen[s]);
     const stepsHtml = steps.length
-      ? steps.map((x) => {
+      ? steps.map((x, i) => {
           const [g, c] = glyph(x);
-          const note = x.status === 'in_progress' ? '<span class="ml-auto pl-3 text-amber-300/80">running…</span>' : '';
-          return `<div class="flex gap-2"><span class="${c} w-3 shrink-0">${g}</span><span class="${x.status === 'queued' ? 'text-slate-500' : x.status === 'in_progress' ? 'text-white' : ''}">${esc(x.name)}</span>${note}</div>`;
+          const nameCls = x.status === 'queued' ? 'text-slate-400 dark:text-slate-500' : x.status === 'in_progress' ? 'text-slate-900 dark:text-white' : '';
+          const running = x.status === 'in_progress' ? '<span class="ml-auto pl-3 text-amber-600 dark:text-amber-300/80">running…</span>' : '';
+          if (i !== testIdx) {
+            return `<div class="flex gap-2"><span class="${c} w-3 shrink-0">${g}</span><span class="${nameCls}">${esc(x.name)}</span>${running}</div>`;
+          }
+          // Test step: collapsible log tail (GitHub provides the log once the job finishes)
+          const toggle = log.length
+            ? `<button type="button" data-logtoggle="${s}" aria-expanded="${open}" class="ml-1 shrink-0 rounded px-1 text-slate-500 hover:bg-slate-200 hover:text-slate-900 dark:text-slate-400 dark:hover:bg-slate-800 dark:hover:text-white" title="${open ? 'Hide log' : 'Show log'}">${open ? '▾' : '▸'} log · ${log.length} lines</button>`
+            : x.status === 'in_progress' ? '' : '';
+          const hint = !log.length && x.status !== 'queued' ? '<span class="pl-2 text-slate-400 dark:text-slate-500">· log after the job finishes</span>' : '';
+          return `<div class="flex flex-wrap items-center gap-x-2"><span class="${c} w-3 shrink-0">${g}</span><span class="${nameCls}">${esc(x.name)}</span>${toggle}${hint}${running}</div>` +
+            (log.length
+              ? `<div class="step-log ml-5 mt-1 border-l-2 border-slate-200 pl-3 dark:border-slate-700 ${open ? '' : 'hidden'}"><pre class="whitespace-pre-wrap break-words font-mono text-[12px] leading-5">${log.map(logLine).join('\n')}</pre></div>`
+              : '');
         }).join('')
-      : `<div class="text-slate-500">$ waiting for GitHub Actions to pick up the run…</div>`;
-    const logHtml = log.length
-      ? `<pre class="whitespace-pre-wrap break-words font-mono text-[12px] leading-5">${log.map(logLine).join('\n')}</pre>`
-      : `<div class="text-slate-500"># GitHub shares the job log when the job finishes. Steps above update live.</div>`;
+      : `<div class="text-slate-400 dark:text-slate-500">$ waiting for GitHub Actions to pick up the run…</div>`;
     return `
-      <div class="lab-console mt-3 overflow-hidden rounded-xl border border-slate-800 bg-[#0b1020] [color-scheme:dark] [scrollbar-color:#334155_transparent] [scrollbar-width:thin] font-mono text-[12px] leading-5 text-slate-300 shadow-sm" data-console="${s}">
-        <div class="flex items-center gap-2 border-b border-slate-800 bg-slate-900/90 px-3 py-2">
+      <div class="lab-console mt-3 overflow-hidden rounded-xl border border-slate-200 bg-slate-50 font-mono text-[12px] leading-5 text-slate-700 shadow-sm [color-scheme:light] [scrollbar-color:#cbd5e1_transparent] [scrollbar-width:thin] dark:border-slate-800 dark:bg-[#0b1020] dark:text-slate-300 dark:[color-scheme:dark] dark:[scrollbar-color:#334155_transparent]" data-console="${s}">
+        <div class="flex items-center gap-2 border-b border-slate-200 bg-slate-100 px-3 py-2 dark:border-slate-800 dark:bg-slate-900/90">
           <span class="flex shrink-0 gap-1.5" aria-hidden="true"><i class="h-2.5 w-2.5 rounded-full bg-red-400/80"></i><i class="h-2.5 w-2.5 rounded-full bg-yellow-400/80"></i><i class="h-2.5 w-2.5 rounded-full bg-green-400/80"></i></span>
-          <span class="ml-1 truncate text-slate-400">${esc(label.toLowerCase())} — github actions</span>
+          <span class="ml-1 truncate text-slate-500 dark:text-slate-400">${esc(label.toLowerCase())} — github actions</span>
           <span class="ml-auto shrink-0 rounded-full px-2 py-0.5 text-[11px] font-semibold ${ph.cls}">${ph.text}</span>
-          <button type="button" data-min="${s}" class="shrink-0 rounded px-1.5 text-slate-400 hover:bg-slate-800 hover:text-white" aria-expanded="${!min}" title="${min ? 'Expand console' : 'Minimize console'}">${min ? '▢' : '—'}</button>
+          <button type="button" data-min="${s}" class="shrink-0 rounded px-1.5 text-slate-500 hover:bg-slate-200 hover:text-slate-900 dark:text-slate-400 dark:hover:bg-slate-800 dark:hover:text-white" aria-expanded="${!min}" title="${min ? 'Expand console' : 'Minimize console'}">${min ? '▢' : '—'}</button>
         </div>
         <div class="console-wrap grid transition-[grid-template-rows] duration-300 ease-out ${min ? 'grid-rows-[0fr]' : 'grid-rows-[1fr]'}">
         <div class="min-h-0 overflow-hidden">
         <div class="console-body max-h-80 overflow-auto px-3 py-2">
-          <div class="mb-1 text-slate-500">$ steps</div>
+          <div class="mb-1 text-slate-400 dark:text-slate-500">$ steps</div>
           ${stepsHtml}
-          <div class="my-2 border-t border-dashed border-slate-700"></div>
-          <div class="mb-1 text-slate-500">$ log${log.length ? ` · last ${log.length} lines` : ''}${done ? '' : ' (live)'}</div>
-          ${logHtml}
-          ${st.jobUrl ? `<div class="mt-2"><a href="${esc(st.jobUrl)}" target="_blank" rel="noopener" class="text-sky-300 hover:underline">$ open full log on GitHub ↗</a></div>` : ''}
+          ${st.jobUrl ? `<div class="mt-2 border-t border-dashed border-slate-200 pt-2 dark:border-slate-700"><a href="${esc(st.jobUrl)}" target="_blank" rel="noopener" class="text-sky-700 hover:underline dark:text-sky-300">$ open full log on GitHub ↗</a></div>` : ''}
         </div>
         </div>
         </div>
       </div>`;
+  }
+
+  function toggleLog(s: Suite, btn: HTMLButtonElement) {
+    logOpen[s] = !logOpen[s];
+    const block = btn.closest('.lab-console')?.querySelector('.step-log');
+    block?.classList.toggle('hidden', !logOpen[s]);
+    btn.textContent = btn.textContent!.replace(/^[▸▾]/, logOpen[s] ? '▾' : '▸');
+    btn.setAttribute('aria-expanded', String(logOpen[s]));
+    btn.title = logOpen[s] ? 'Hide log' : 'Show log';
   }
 
   function toggleConsole(s: Suite, btn: HTMLButtonElement) {
@@ -462,6 +484,8 @@ const turnstileTestKey = '1x00000000000000000000AA';
     if (cancel) return cancelRun(cancel.dataset.cancel as Suite, cancel);
     const min = target.closest<HTMLButtonElement>('[data-min]');
     if (min) toggleConsole(min.dataset.min as Suite, min);
+    const lg = target.closest<HTMLButtonElement>('[data-logtoggle]');
+    if (lg) toggleLog(lg.dataset.logtoggle as Suite, lg);
   });
 
   // Resume tracking after a page refresh
