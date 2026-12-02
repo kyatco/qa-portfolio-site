@@ -185,16 +185,19 @@ async function runDetails(env: Env, suite: SuiteKey, run: Run) {
   };
 }
 
-async function verifyTurnstile(env: Env, token: unknown, ip: string | null) {
-  if (!env.TURNSTILE_SECRET) return true; // not configured (local dev without secret)
-  if (typeof token !== 'string' || !token) return false;
+/** Verifies a Turnstile token. Returns [] when OK, otherwise Turnstile's error codes (safe to show). */
+async function verifyTurnstile(env: Env, token: unknown, ip: string | null): Promise<string[]> {
+  if (!env.TURNSTILE_SECRET) return []; // not configured (local dev without secret)
+  if (typeof token !== 'string' || !token) return ['missing-input-response'];
   const form = new FormData();
   form.append('secret', env.TURNSTILE_SECRET);
   form.append('response', token);
   if (ip) form.append('remoteip', ip);
   const res = await fetch('https://challenges.cloudflare.com/turnstile/v0/siteverify', { method: 'POST', body: form });
-  const data = (await res.json()) as { success: boolean };
-  return data.success === true;
+  const data = (await res.json()) as { success: boolean; 'error-codes'?: string[]; hostname?: string };
+  if (data.success === true) return [];
+  console.warn('Turnstile rejected', { codes: data['error-codes'], hostname: data.hostname });
+  return data['error-codes']?.length ? data['error-codes'] : ['unknown'];
 }
 
 /** 3600 → "hour", 7200 → "2 hours", 600 → "10 minutes", 90 → "90 seconds". */
@@ -225,8 +228,9 @@ async function handleRun(request: Request, env: Env) {
   const injectBug = cfg.injectBug && body.injectBug === true;
 
   const ip = request.headers.get('cf-connecting-ip');
-  if (!(await verifyTurnstile(env, body.turnstileToken, ip))) {
-    return json({ error: 'Bot check failed. Please try again.' }, 403);
+  const turnstileErrors = await verifyTurnstile(env, body.turnstileToken, ip);
+  if (turnstileErrors.length) {
+    return json({ error: `Bot check failed (${turnstileErrors.join(', ')}). Please try again.`, codes: turnstileErrors }, 403);
   }
 
   const cooldown = Number(env.COOLDOWN_SECONDS ?? 3600);

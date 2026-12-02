@@ -196,11 +196,13 @@ const turnstileTestKey = '1x00000000000000000000AA';
     const start = Date.now();
     while (!turnstileToken && Date.now() - start < ms) await new Promise((r) => setTimeout(r, 250));
     const t = turnstileToken;
-    // Tokens are single-use: reset so the next run (e.g. another suite in parallel) gets a fresh one.
-    turnstileToken = '';
-    const w = window as unknown as { turnstile?: any };
-    if (t && w.turnstile && turnstileId !== undefined) w.turnstile.reset(turnstileId);
+    turnstileToken = ''; // single-use: never send the same token twice
     return t;
+  }
+  /** Get a fresh token for the next run. Called only AFTER the current token has been sent and verified. */
+  function resetTurnstile() {
+    const w = window as unknown as { turnstile?: any };
+    if (w.turnstile && turnstileId !== undefined) w.turnstile.reset(turnstileId);
   }
 
   // ---------- Lab state: which suites are busy? ----------
@@ -369,6 +371,7 @@ const turnstileTestKey = '1x00000000000000000000AA';
         body: JSON.stringify({ suite: s, tag: TAGS[s][tagKey], injectBug, turnstileToken: token }),
       });
       const data = await res.json();
+      resetTurnstile();
       if (!res.ok) {
         setPanel(s, `<p>⚠️ ${esc(data.error ?? 'Could not start the run.')} ${data.active?.url ? link(data.active.url, 'Watch the current run ↗') : ''}</p>`);
         if (res.status === 409) busy[s] = data.active ?? busy[s];
@@ -379,6 +382,7 @@ const turnstileTestKey = '1x00000000000000000000AA';
       setButtons();
       pollRun(s);
     } catch {
+      resetTurnstile();
       setPanel(s, '<p>⚠️ Could not reach the Lab. Please try again.</p>');
       setButtons();
     }
