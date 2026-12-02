@@ -275,7 +275,7 @@ const turnstileTestKey = '1x00000000000000000000AA';
     const steps = st.steps ?? [];
     const log = st.log ?? [];
     const ph = phase(st, done);
-    const min = Boolean(minimized[s]);
+    const min = minimized[s] ?? true; // starts minimized; remembers if the visitor expands it
     const stepsHtml = steps.length
       ? steps.map((x) => {
           const [g, c] = glyph(x);
@@ -294,7 +294,9 @@ const turnstileTestKey = '1x00000000000000000000AA';
           <span class="ml-auto shrink-0 rounded-full px-2 py-0.5 text-[11px] font-semibold ${ph.cls}">${ph.text}</span>
           <button type="button" data-min="${s}" class="shrink-0 rounded px-1.5 text-slate-400 hover:bg-slate-800 hover:text-white" aria-expanded="${!min}" title="${min ? 'Expand console' : 'Minimize console'}">${min ? '▢' : '—'}</button>
         </div>
-        <div class="console-body max-h-80 overflow-auto px-3 py-2 ${min ? 'hidden' : ''}">
+        <div class="console-wrap grid transition-[grid-template-rows] duration-300 ease-out ${min ? 'grid-rows-[0fr]' : 'grid-rows-[1fr]'}">
+        <div class="min-h-0 overflow-hidden">
+        <div class="console-body max-h-80 overflow-auto px-3 py-2">
           <div class="mb-1 text-slate-500">$ steps</div>
           ${stepsHtml}
           <div class="my-2 border-t border-dashed border-slate-700"></div>
@@ -302,14 +304,21 @@ const turnstileTestKey = '1x00000000000000000000AA';
           ${logHtml}
           ${st.jobUrl ? `<div class="mt-2"><a href="${esc(st.jobUrl)}" target="_blank" rel="noopener" class="text-sky-300 hover:underline">$ open full log on GitHub ↗</a></div>` : ''}
         </div>
+        </div>
+        </div>
       </div>`;
   }
 
   function toggleConsole(s: Suite, btn: HTMLButtonElement) {
-    minimized[s] = !minimized[s];
+    minimized[s] = !(minimized[s] ?? true);
     saveMin();
-    const body = btn.closest('.lab-console')?.querySelector('.console-body');
-    body?.classList.toggle('hidden', minimized[s]);
+    const wrap = btn.closest('.lab-console')?.querySelector('.console-wrap');
+    wrap?.classList.toggle('grid-rows-[0fr]', minimized[s]);
+    wrap?.classList.toggle('grid-rows-[1fr]', !minimized[s]);
+    if (!minimized[s]) {
+      const body = wrap?.querySelector<HTMLElement>('.console-body');
+      if (body) body.scrollTop = body.scrollHeight;
+    }
     btn.textContent = minimized[s] ? '▢' : '—';
     btn.title = minimized[s] ? 'Expand console' : 'Minimize console';
     btn.setAttribute('aria-expanded', String(!minimized[s]));
