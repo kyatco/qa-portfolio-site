@@ -75,7 +75,7 @@ want to wait.
 
 | Suite | Demo app | URL | Why |
 |---|---|---|---|
-| **Web** | **Toolshop** (Practice Software Testing) | https://practicesoftwaretesting.com | Realistic e-commerce: login, search/filter, cart, checkout, invoices, admin. Open source and actively maintained |
+| **Web** | **SauceDemo** (Sauce Labs) | https://www.saucedemo.com | Static practice store: login, sorting, cart, checkout. No shared backend and no bot check on CI IPs. Built-in `problem_user` powers "inject a bug". *(Switched from Toolshop on 2026-12-02: Toolshop's site serves a Cloudflare bot check to GitHub runners.)* |
 | **API** | **Toolshop REST API** (same app) | https://api.practicesoftwaretesting.com, with Swagger at `/api/documentation` | Full Swagger docs, bearer-token auth, CRUD on products/carts/invoices/users. Lets API tests seed data that the web tests then check |
 | **"Inject a bug" toggle** | **Toolshop – with bugs** | https://with-bugs.practicesoftwaretesting.com (+ `api-with-bugs…`) | An official buggy copy of the same app. Switching the base URL gives real, intended failures |
 | **Mobile** | **Sauce Labs My Demo App (Android)** | GitHub release `v2.3.0` (Sep 2026): `mda-2.3.0-27.apk` | Native Android: login, catalog, product detail, cart, checkout, QR scanner. CI downloads the APK from the GitHub release |

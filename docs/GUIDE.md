@@ -57,6 +57,8 @@ Each test repo has its own `.github/workflows/tests.yml` (push, pull request, ni
 - [x] `summary.json` per run (machine-readable result for the Lab), plus a `run_id` input so the Lab can find its run
 - [x] Latest main/nightly report published to GitHub Pages (`https://kyatco.github.io/<repo>/`)
 - [x] Mobile: Android emulator (KVM, cached snapshot) + Maestro, JUnit + screenshots as artifacts
+- [x] Web switched to SauceDemo (Toolshop's site blocks CI IPs with a bot check); CI scripts emit failures as annotations
+- [x] Lab: "AI Agent · Playwright MCP" placeholder card (planned)
 - [ ] **(you)** In playwright-web-tests and playwright-api-tests: Settings → Pages → Source: **GitHub Actions**
 - [ ] **(you)** Push the 3 test repos and watch the first runs (Actions tab)
 - [ ] Fix anything the first mobile run finds (first time the flows run on a real emulator)

@@ -11,12 +11,15 @@ import { labSuites } from '../data/profile';
     report: traces, screenshots, and video.
   </p>
 
-  <div class="mt-10 grid gap-6 md:grid-cols-3">
+  <div class="mt-10 grid gap-6 sm:grid-cols-2">
     {
       labSuites.map((s) => (
-        <div class="card flex flex-col">
-          <div class="flex items-center justify-between">
-            <h3 class="text-lg font-semibold text-slate-900 dark:text-white">{s.name}</h3>
+        <div class:list={['card flex flex-col', s.placeholder && 'border-dashed']}>
+          <div class="flex items-center justify-between gap-2">
+            <h3 class="text-lg font-semibold text-slate-900 dark:text-white">
+              {s.name}
+              {s.placeholder && <span class="ml-2 align-middle text-xs font-medium text-accent-600 dark:text-accent-400">Planned</span>}
+            </h3>
             <span class="chip font-mono">{s.tool}</span>
           </div>
           <p class="mt-3 flex-1 text-[15px]">{s.desc}</p>
@@ -28,7 +31,7 @@ import { labSuites } from '../data/profile';
             title="Live runs are coming soon"
           >
             <svg class="h-4 w-4" viewBox="0 0 24 24" fill="currentColor"><path d="M8 5v14l11-7z" /></svg>
-            Run — coming soon
+            {s.placeholder ? 'In development' : 'Run — coming soon'}
           </button>
         </div>
       ))

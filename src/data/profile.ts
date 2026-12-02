@@ -5,7 +5,7 @@ export const profile = {
   title: 'Lead Automation Engineer',
   tagline:
     '10+ years building test automation and leading quality across fintech, ERP, banking, retail, and government systems.',
-  location: 'Philippines',
+  // location: 'Philippines',
   email: 'katrina.yatco@outlook.com',
   linkedin: 'https://ph.linkedin.com/in/katrina-yatco',
   summary: [
@@ -133,8 +133,8 @@ export const labSuites = [
     key: 'web',
     name: 'Web',
     tool: 'Playwright + TypeScript',
-    target: 'Toolshop demo store',
-    desc: 'Login, search, cart, and checkout flows with Page Objects, traces, and video.',
+    target: 'SauceDemo store',
+    desc: 'Login, sorting, cart, and checkout flows with Page Objects, BDD features, traces, and video.',
   },
   {
     key: 'api',
@@ -149,6 +149,14 @@ export const labSuites = [
     tool: 'Maestro',
     target: 'Sauce Labs My Demo App (Android)',
     desc: 'Native Android login → catalog → cart → checkout on an emulator in CI.',
+  },
+  {
+    key: 'mcp',
+    name: 'AI Agent',
+    tool: 'Playwright MCP',
+    target: 'SauceDemo store',
+    desc: 'Give a goal in plain English; an AI agent drives the browser through Playwright MCP and reports what it found.',
+    placeholder: true,
   },
 ];
 
