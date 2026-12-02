@@ -14,7 +14,8 @@ npm run build    # → dist/
 | Page sections | `src/components/*.astro` |
 | Theme colors, shared styles | `src/styles/global.css` |
 
-**Cloudflare Pages settings:** root directory `/` (repo root), build command `npm run build`, output `dist`, env `NODE_VERSION=22`.
+**Cloudflare (Workers) settings:** build command `npm run build`, deploy command `npx wrangler deploy`. The output
+folder (`dist/`) is set in `wrangler.jsonc`, and the Node version (22) in `.node-version`.
 
 > Uses Astro 5 because the local Node (22.13) is below what Astro 7 requires. To upgrade later, install a newer
 > Node and run `npx @astrojs/upgrade`.

@@ -1,0 +1,12 @@
+// Cloudflare Workers config: serves the static Astro build (dist/) as a site.
+// Dashboard settings: build command `npm run build`, deploy command `npx wrangler deploy`.
+// `name` must match the Worker name chosen in the Cloudflare dashboard.
+{
+  "$schema": "node_modules/wrangler/config-schema.json",
+  "name": "qa-portfolio-site",
+  "compatibility_date": "2026-12-01",
+  "assets": {
+    "directory": "./dist",
+    "not_found_handling": "404-page"
+  }
+}
