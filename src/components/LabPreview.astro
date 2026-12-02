@@ -94,13 +94,19 @@ const turnstileSiteKey = import.meta.env.PUBLIC_TURNSTILE_SITE_KEY ?? '1x0000000
     flaky?: number;
     failures?: { title?: string; name?: string; error?: string }[];
   };
+  type Step = { name: string; status: string; conclusion: string | null };
   type Status = {
     state: string;
     conclusion: string | null;
     url?: string;
+    jobUrl?: string;
     step?: string | null;
+    steps?: Step[];
+    log?: string[] | null;
     startedAt?: string;
     summary?: Summary | null;
+    reportReady?: boolean;
+    reportUrl?: string | null;
     error?: string;
   };
 
@@ -125,6 +131,7 @@ const turnstileSiteKey = import.meta.env.PUBLIC_TURNSTILE_SITE_KEY ?? '1x0000000
   let available = false;
   let busy = false;
   let tracking: { suite: Suite; runId: string; label: string } | null = null;
+  let showingResult = false; // keep a finished run's result on screen until the next run starts
   let turnstileToken = '';
   let turnstileId: string | undefined;
 
@@ -184,7 +191,7 @@ const turnstileSiteKey = import.meta.env.PUBLIC_TURNSTILE_SITE_KEY ?? '1x0000000
       const data = (await res.json()) as { busy: boolean; active: Active | null };
       available = true;
       busy = data.busy;
-      if (!tracking) {
+      if (!tracking && !showingResult) {
         if (data.active) {
           const who = data.active.kind === 'lab' ? 'a visitor' : data.active.kind === 'nightly' ? 'the nightly schedule' : `a ${data.active.kind}`;
           setStatus(
@@ -202,6 +209,35 @@ const turnstileSiteKey = import.meta.env.PUBLIC_TURNSTILE_SITE_KEY ?? '1x0000000
     setButtons();
   }
 
+  // ---------- Live progress panel (steps + log tail) ----------
+  const stepIcon = (st: Step) =>
+    st.status === 'completed'
+      ? st.conclusion === 'success' ? '<span class="text-accent-600 dark:text-accent-400">✓</span>'
+        : st.conclusion === 'skipped' ? '<span class="text-slate-400">–</span>'
+        : '<span class="text-red-600 dark:text-red-400">✗</span>'
+      : st.status === 'in_progress' ? '<span class="animate-pulse text-amber-500">●</span>'
+      : '<span class="text-slate-400">○</span>';
+
+  function renderProgress(st: Status, done = false) {
+    const steps = st.steps ?? [];
+    const log = st.log ?? [];
+    if (!steps.length && !log.length) return;
+    resultBox.className = 'mt-3 border-t border-slate-200 pt-3 text-sm dark:border-slate-800';
+    resultBox.innerHTML =
+      (steps.length
+        ? `<ol class="space-y-0.5">${steps.map((x) => `<li class="flex gap-2">${stepIcon(x)}<span class="${x.status === 'in_progress' ? 'font-medium' : ''}">${esc(x.name)}</span></li>`).join('')}</ol>`
+        : '') +
+      `<details class="mt-3" ${done ? '' : 'open'}>
+         <summary class="cursor-pointer select-none font-medium">Log ${done ? '' : '(live)'} · last ${log.length || 0} lines</summary>
+         ${log.length
+           ? `<pre class="mt-2 max-h-72 overflow-auto rounded-lg bg-slate-900 p-3 font-mono text-xs leading-5 text-slate-200">${esc(log.join('\n'))}</pre>`
+           : '<p class="mt-2 text-slate-500 dark:text-slate-400">GitHub shares this job\'s log when it finishes. Steps above update live.</p>'}
+       </details>` +
+      (st.jobUrl ? `<p class="mt-2">${link(st.jobUrl, 'Open full log on GitHub ↗')}</p>` : '');
+    const pre = resultBox.querySelector('pre');
+    if (pre && !done) pre.scrollTop = pre.scrollHeight;
+  }
+
   // ---------- Your run ----------
   async function pollRun() {
     if (!tracking) return;
@@ -213,7 +249,8 @@ const turnstileSiteKey = import.meta.env.PUBLIC_TURNSTILE_SITE_KEY ?? '1x0000000
 
       if (st.state !== 'completed') {
         const what = st.state === 'starting' ? 'Starting on GitHub Actions…' : st.state === 'queued' ? 'Queued on GitHub Actions…' : `Running${st.step ? `: ${esc(st.step)}` : '…'}`;
-        setStatus(`▶️ <b>${label}</b>: ${what} ${st.startedAt ? `(${elapsed(st.startedAt)})` : ''} ${st.url ? link(st.url, 'Watch on GitHub ↗') : ''}`);
+        setStatus(`▶️ <b>${label}</b>: ${what} ${st.startedAt ? `(${elapsed(st.startedAt)})` : ''}`);
+        renderProgress(st);
         return void setTimeout(pollRun, 5000);
       }
       showResult(suite, label, st);
@@ -229,19 +266,26 @@ const turnstileSiteKey = import.meta.env.PUBLIC_TURNSTILE_SITE_KEY ?? '1x0000000
     const counts = s
       ? `${s.passed} passed · ${s.failed} failed${s.skipped ? ` · ${s.skipped} skipped` : ''}${s.flaky ? ` · ${s.flaky} flaky` : ''}`
       : st.conclusion ?? 'finished';
+    const reportBtn = st.reportUrl
+      ? `<a href="${esc(st.reportUrl)}" target="_blank" rel="noopener" class="btn btn-primary">View report ↗</a>`
+      : `<a href="${esc(REPORTS[suite])}" target="_blank" rel="noopener" class="btn btn-ghost">Latest report ↗</a>`;
     setStatus(
-      `${ok ? '✅' : '❌'} <b>${label}</b>: ${ok ? 'passed' : 'failed'}, ${counts}. ` +
-        `${st.url ? link(st.url, 'Run details ↗') : ''} · ${link(REPORTS[suite], 'Latest report ↗')}`,
+      `<span class="block">${ok ? '✅' : '❌'} <b>${label}</b>: ${ok ? 'passed' : 'failed'}, ${counts}.</span>` +
+        `<span class="mt-3 flex flex-wrap items-center gap-3">${reportBtn}${st.url ? link(st.url, 'Run details on GitHub ↗') : ''}</span>`,
     );
+    renderProgress(st, true);
     const failures = (s?.failures ?? []).slice(0, 6);
     if (failures.length) {
+      resultBox.insertAdjacentHTML(
+        'afterbegin',
+        '<div class="mb-3"><p class="mb-1 font-medium">Failed tests</p><ul class="list-disc space-y-1 pl-5">' +
+          failures.map((f) => `<li>${esc(f.title ?? f.name ?? '')}${f.error ? `<br><span class="text-slate-500 dark:text-slate-400">${esc(f.error.slice(0, 140))}</span>` : ''}</li>`).join('') +
+          '</ul></div>',
+      );
       resultBox.className = 'mt-3 border-t border-slate-200 pt-3 text-sm dark:border-slate-800';
-      resultBox.innerHTML =
-        '<p class="mb-1 font-medium">Failed tests</p><ul class="list-disc space-y-1 pl-5">' +
-        failures.map((f) => `<li>${esc(f.title ?? f.name ?? '')}${f.error ? `<br><span class="text-slate-500 dark:text-slate-400">${esc(f.error.slice(0, 140))}</span>` : ''}</li>`).join('') +
-        '</ul>';
     }
     tracking = null;
+    showingResult = true;
     store.set(null);
     resetTurnstile();
     refreshLab();
@@ -254,6 +298,7 @@ const turnstileSiteKey = import.meta.env.PUBLIC_TURNSTILE_SITE_KEY ?? '1x0000000
     const label = `${SUITE_NAMES[suite]} · ${tagKey === 'smoke' ? 'Smoke' : 'Full'}${injectBug ? ' · bug injected' : ''}`;
 
     buttons.forEach((b) => (b.disabled = true));
+    showingResult = false;
     resultBox.className = 'hidden';
     setStatus(`▶️ <b>${label}</b>: starting…`);
     try {

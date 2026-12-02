@@ -6,3 +6,5 @@ GITHUB_TOKEN=
 TURNSTILE_SECRET=1x0000000000000000000000000000000AA
 # Shorter cooldown for local testing
 COOLDOWN_SECONDS=0
+# Simulate runs without GitHub (UI development only). Leave unset for real runs.
+# LAB_MOCK=1

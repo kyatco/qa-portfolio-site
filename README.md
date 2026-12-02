@@ -46,7 +46,7 @@ The same Cloudflare Worker serves the site and a small API under `/api/*` (`work
 |---|---|
 | `GET /api/lab` | Is any test run queued or running in any suite repo? |
 | `POST /api/run` | Turnstile check → 10-min per-visitor cooldown → **one run at a time** check → starts the suite's GitHub workflow |
-| `GET /api/status` | Progress of a Lab run; when finished, its result (read from the run's `lab-summary` annotation) |
+| `GET /api/status` | Live steps and log tail of a Lab run; when finished, its result (from the run's `lab-summary` annotation) and a link to that run's report |
 
 **One run at a time:** before starting a run, all three test repos are checked for queued or in-progress runs (Lab,
 push, or nightly). If one exists, the request is refused and every Run button is disabled until it finishes.
@@ -57,6 +57,8 @@ push, or nightly). If one exists, the request is refused and every Run button is
 cp .dev.vars.example .dev.vars   # then add your GITHUB_TOKEN
 npm run lab:dev                  # astro build + wrangler dev → http://localhost:8787
 ```
+
+Set `LAB_MOCK=1` in `.dev.vars` to simulate runs (steps, live log, pass/fail result) without GitHub, for UI work.
 
 ### Production secrets (Cloudflare dashboard → the Worker → Settings → Variables and Secrets)
 

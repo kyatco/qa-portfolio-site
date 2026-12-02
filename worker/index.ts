@@ -18,6 +18,8 @@ export interface Env {
   TURNSTILE_SECRET?: string;
   GITHUB_OWNER?: string;
   COOLDOWN_SECONDS?: string;
+  /** Local development only: simulate runs without GitHub (set LAB_MOCK=1 in .dev.vars). */
+  LAB_MOCK?: string;
 }
 
 type SuiteKey = 'web' | 'api' | 'mobile';
@@ -103,16 +105,52 @@ async function findLabRun(env: Env, suite: SuiteKey, runId: string) {
 }
 
 type Step = { name: string; status: string; conclusion: string | null };
-type Job = { id: number; name: string; status: string; conclusion: string | null; steps?: Step[] };
+type Job = { id: number; name: string; status: string; conclusion: string | null; html_url: string; steps?: Step[] };
 
-/** Current step name, and the result summary the suite posts as a `lab-summary` notice annotation. */
+const REPORT_URL: Record<SuiteKey, string> = {
+  web: 'https://kyatco.github.io/playwright-web-tests/',
+  api: 'https://kyatco.github.io/playwright-api-tests/',
+  mobile: 'https://kyatco.github.io/maestro-mobile-tests/',
+};
+const HIDDEN_STEPS = /^(Set up job|Complete job|Post )/;
+
+/** Last lines of a job's log, cleaned of timestamps, ANSI codes, and GitHub's ##[group] markers. */
+async function logTail(env: Env, suite: SuiteKey, jobId: number, lines = 30): Promise<string[] | null> {
+  try {
+    // Redirects to a short-lived plain-text URL; may be unavailable while the job is still running.
+    const res = await fetch(`https://api.github.com${repoPath(env, suite)}/actions/jobs/${jobId}/logs`, {
+      headers: {
+        authorization: `Bearer ${env.GITHUB_TOKEN}`,
+        accept: 'application/vnd.github+json',
+        'user-agent': 'qa-portfolio-lab',
+      },
+    });
+    if (!res.ok) return null;
+    const text = await res.text();
+    return text
+      .slice(-60_000)
+      .split('\n')
+      .map((l) => l.replace(/^\d{4}-\d\d-\d\dT[\d:.]+Z\s?/, '').replace(/\x1b\[[0-9;]*m/g, '').trimEnd())
+      .filter((l) => l && !/^##\[(group|endgroup)\]|^::(add-mask|notice|error|warning)/.test(l))
+      .slice(-lines);
+  } catch {
+    return null;
+  }
+}
+
+/** Steps, log tail, report readiness, and the result summary the suite posts as a `lab-summary` annotation. */
 async function runDetails(env: Env, suite: SuiteKey, run: Run) {
   const { jobs } = (await gh(env, `${repoPath(env, suite)}/actions/runs/${run.id}/jobs`)) as { jobs: Job[] };
   const testJob = jobs.find((j) => j.name !== 'publish-report') ?? jobs[0];
-  const step = testJob?.steps?.find((s) => s.status === 'in_progress')?.name ?? null;
+  const publishJob = jobs.find((j) => j.name === 'publish-report');
+  const steps = (testJob?.steps ?? [])
+    .filter((s) => !HIDDEN_STEPS.test(s.name))
+    .map((s) => ({ name: s.name, status: s.status, conclusion: s.conclusion }));
+  const step = steps.find((s) => s.status === 'in_progress')?.name ?? null;
+  const log = testJob && testJob.status !== 'queued' ? await logTail(env, suite, testJob.id) : null;
 
   let summary: unknown = null;
-  if (run.status === 'completed' && testJob) {
+  if (testJob?.status === 'completed') {
     const notes = (await gh(env, `${repoPath(env, suite)}/check-runs/${testJob.id}/annotations`)) as Array<{
       title: string;
       message: string;
@@ -126,7 +164,17 @@ async function runDetails(env: Env, suite: SuiteKey, run: Run) {
       }
     }
   }
-  return { step, summary };
+  const reportReady = publishJob?.status === 'completed' && publishJob.conclusion === 'success';
+  return {
+    step,
+    steps,
+    log,
+    jobUrl: testJob?.html_url ?? run.html_url,
+    summary,
+    reportReady,
+    // Cache-buster: GitHub Pages caches for ~10 min, so tie the link to this run.
+    reportUrl: reportReady ? `${REPORT_URL[suite]}?run=${run.id}` : null,
+  };
 }
 
 async function verifyTurnstile(env: Env, token: unknown, ip: string | null) {
@@ -192,20 +240,61 @@ async function handleRun(request: Request, env: Env) {
 async function handleStatus(url: URL, env: Env) {
   const suite = url.searchParams.get('suite');
   const runId = url.searchParams.get('runId') ?? '';
-  if (!isSuite(suite) || !/^[a-z0-9]{6,20}$/.test(runId)) return json({ error: 'Bad suite or runId' }, 400);
+  if (!isSuite(suite) || !/^[a-z0-9]{6,24}$/.test(runId)) return json({ error: 'Bad suite or runId' }, 400);
 
   const run = await findLabRun(env, suite, runId);
   if (!run) return json({ state: 'starting' }); // dispatched; GitHub hasn't created the run yet
-  const { step, summary } = await runDetails(env, suite, run);
+  const details = await runDetails(env, suite, run);
   return json({
     state: run.status === 'completed' ? 'completed' : run.status,
     conclusion: run.conclusion,
     url: run.html_url,
-    step,
     startedAt: run.run_started_at ?? run.created_at,
     updatedAt: run.updated_at,
-    summary,
+    ...details,
   });
+}
+
+// ---------- local mock (LAB_MOCK=1): simulates a run's lifecycle for UI development ----------
+const MOCK_STEPS = ['Checkout', 'Build test image', 'Run Playwright (specs + BDD) in Docker', 'Fix report file ownership', 'Summary', 'Upload HTML report'];
+function mockStatus(runId: string, suite: SuiteKey) {
+  const [ts, flag] = runId.split('_');
+  const t = (Date.now() - parseInt(ts, 36)) / 1000;
+  const bug = flag === 'b';
+  if (t < 3) return { state: 'starting' };
+  const done = t > 30;
+  const active = Math.min(MOCK_STEPS.length - 1, Math.floor((t - 6) / 4));
+  const steps = MOCK_STEPS.map((name, i) => ({
+    name,
+    status: done || i < active ? 'completed' : i === active && t >= 6 ? 'in_progress' : 'queued',
+    conclusion: done || i < active ? (bug && i === 2 ? 'failure' : 'success') : null,
+  }));
+  const log = Array.from({ length: Math.min(30, Math.max(0, Math.floor((t - 8) * 1.5))) }, (_, i) => `  ✓  ${i + 1} [${suite}] › example.spec.ts › mock test number ${i + 1} (0.${i % 9}s)`).slice(-30);
+  const base = { url: 'https://github.com/kyatco', jobUrl: 'https://github.com/kyatco', startedAt: new Date(parseInt(ts, 36) + 3000).toISOString(), steps, log, step: done ? null : steps[active]?.name };
+  if (!done) return { ...base, state: t < 6 ? 'queued' : 'in_progress', conclusion: null };
+  return {
+    ...base,
+    state: 'completed',
+    conclusion: bug ? 'failure' : 'success',
+    reportReady: true,
+    reportUrl: `${REPORT_URL[suite]}?run=mock`,
+    summary: bug
+      ? { status: 'failed', passed: 4, failed: 2, skipped: 0, failures: [{ title: 'Products › sort by price low → high', error: 'Error: expect(received).toEqual(expected)' }, { title: 'Products › product details match the list', error: 'Error: expect(locator).toHaveText(expected) failed' }] }
+      : { status: 'passed', passed: 9, failed: 0, skipped: 0, failures: [] },
+  };
+}
+async function handleMock(request: Request, url: URL) {
+  if (url.pathname === '/api/lab') return json({ busy: false, active: null });
+  if (url.pathname === '/api/run' && request.method === 'POST') {
+    const body = (await request.json()) as { suite?: string; injectBug?: boolean };
+    if (!isSuite(body.suite)) return json({ error: 'Unknown suite' }, 400);
+    return json({ runId: `${Date.now().toString(36)}_${body.injectBug ? 'b' : 'n'}`, suite: body.suite }, 202);
+  }
+  if (url.pathname === '/api/status') {
+    const suite = url.searchParams.get('suite');
+    return isSuite(suite) ? json(mockStatus(url.searchParams.get('runId') ?? '', suite)) : json({ error: 'Bad suite' }, 400);
+  }
+  return json({ error: 'Not found' }, 404);
 }
 
 export default {
@@ -214,6 +303,7 @@ export default {
     if (!url.pathname.startsWith('/api/')) return env.ASSETS.fetch(request);
 
     try {
+      if (env.LAB_MOCK === '1') return await handleMock(request, url);
       if (!env.GITHUB_TOKEN) return json({ error: 'Lab is not configured yet.' }, 503);
       if (url.pathname === '/api/lab' && request.method === 'GET') {
         const active = await findActiveRun(env);
