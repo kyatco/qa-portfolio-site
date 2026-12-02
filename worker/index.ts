@@ -253,8 +253,18 @@ async function handleRun(request: Request, env: Env) {
   }
 
   const cooldown = Number(env.COOLDOWN_SECONDS ?? 3600);
-  if (ip && cooldown > 0 && (await caches.default.match(cooldownKey(ip, suite)))) {
-    return json({ error: `You can start one ${suite} run per ${describeDuration(cooldown)}. Please try again later.` }, 429);
+  const cached = ip && cooldown > 0 ? await caches.default.match(cooldownKey(ip, suite)) : undefined;
+  if (cached) {
+    // The cached body holds the cooldown's end time (ms), so the page can show a countdown.
+    let until = Number(await cached.text());
+    // Older entries stored "1" instead of an end time: assume the full cooldown for those.
+    if (!Number.isFinite(until) || until < 1e12) until = Date.now() + cooldown * 1000;
+    const retryAfter = Math.max(1, Math.ceil((until - Date.now()) / 1000));
+    return json(
+      { error: `You can start one ${suite} run per ${describeDuration(cooldown)}.`, retryAfter, cooldownSeconds: cooldown },
+      429,
+      { 'retry-after': String(retryAfter) },
+    );
   }
 
   const active = await findActiveRun(env, suite);
@@ -273,10 +283,10 @@ async function handleRun(request: Request, env: Env) {
   if (ip && cooldown > 0) {
     await caches.default.put(
       cooldownKey(ip, suite),
-      new Response('1', { headers: { 'cache-control': `max-age=${cooldown}` } }),
+      new Response(String(Date.now() + cooldown * 1000), { headers: { 'cache-control': `max-age=${cooldown}` } }),
     );
   }
-  return json({ runId, suite, tag, injectBug }, 202);
+  return json({ runId, suite, tag, injectBug, cooldownSeconds: ip ? cooldown : 0 }, 202);
 }
 
 async function handleCancel(request: Request, env: Env) {
@@ -342,13 +352,13 @@ function mockStatus(runId: string, suite: SuiteKey) {
       : { status: 'passed', passed: 9, failed: 0, skipped: 0, failures: [] },
   };
 }
-async function handleMock(request: Request, url: URL) {
+async function handleMock(request: Request, url: URL, env: Env) {
   if (url.pathname === '/api/lab') return json({ suites: { web: null, api: null, mobile: null } });
   if (url.pathname === '/api/cancel') return json({ cancelling: true }, 202);
   if (url.pathname === '/api/run' && request.method === 'POST') {
     const body = (await request.json()) as { suite?: string; injectBug?: boolean };
     if (!isSuite(body.suite)) return json({ error: 'Unknown suite' }, 400);
-    return json({ runId: `${Date.now().toString(36)}_${body.injectBug ? 'b' : 'n'}`, suite: body.suite }, 202);
+    return json({ runId: `${Date.now().toString(36)}_${body.injectBug ? 'b' : 'n'}`, suite: body.suite, cooldownSeconds: Number(env.COOLDOWN_SECONDS ?? 0) }, 202);
   }
   if (url.pathname === '/api/status') {
     const suite = url.searchParams.get('suite');
@@ -363,7 +373,7 @@ export default {
     if (!url.pathname.startsWith('/api/')) return env.ASSETS.fetch(request);
 
     try {
-      if (env.LAB_MOCK === '1') return await handleMock(request, url);
+      if (env.LAB_MOCK === '1') return await handleMock(request, url, env);
       if (!env.GITHUB_TOKEN) return json({ error: 'Lab is not configured yet.' }, 503);
       if (url.pathname === '/api/lab' && request.method === 'GET') return json({ suites: await labState(env) });
       if (url.pathname === '/api/cancel' && request.method === 'POST') return await handleCancel(request, env);
