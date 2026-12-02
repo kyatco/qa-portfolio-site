@@ -97,7 +97,7 @@ export const caseStudies = [
       'ERP transactions moved between the web app, the Android app, and other systems through APIs, but each part was tested on its own.',
     approach:
       'Combined Playwright and Appium in one end-to-end flow: a transaction starts on the web, is updated in the Android app, then is verified again on the web. Added API steps that push data from another application and confirm it shows up correctly in the ERP app.',
-    impact: 'Complete business workflows validated across web, mobile, and connected systems, not in isolated silos.',
+    impact: 'Complete business workflows validated end to end across web, mobile, and connected systems, instead of testing each part separately.',
   },
   {
     title: 'Service virtualization for fintech APIs',
