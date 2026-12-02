@@ -1,0 +1,42 @@
+---
+import { skills, learning } from '../data/profile';
+---
+
+<section id="skills" class="section">
+  <p class="eyebrow">Skills</p>
+  <h2 class="heading">Toolbox</h2>
+
+  <div class="mt-10 grid gap-6 sm:grid-cols-2 lg:grid-cols-3">
+    {
+      skills.map((s) => (
+        <div class="card">
+          <h3 class="font-semibold text-slate-900 dark:text-white">{s.group}</h3>
+          <div class="mt-4 flex flex-wrap gap-1.5">
+            {s.items.map((i) => (
+              <span class="chip">{i}</span>
+            ))}
+          </div>
+        </div>
+      ))
+    }
+  </div>
+
+  <div
+    class="mt-6 rounded-2xl border border-dashed border-accent-500/50 bg-accent-50/60 p-6 dark:bg-accent-500/5"
+  >
+    <div class="flex items-center gap-2">
+      <span class="relative flex h-2.5 w-2.5">
+        <span class="absolute inline-flex h-full w-full animate-ping rounded-full bg-accent-400 opacity-75"></span>
+        <span class="relative inline-flex h-2.5 w-2.5 rounded-full bg-accent-500"></span>
+      </span>
+      <h3 class="font-semibold text-slate-900 dark:text-white">{learning.title}</h3>
+    </div>
+    <div class="mt-4 flex flex-wrap gap-1.5">
+      {
+        learning.items.map((i) => (
+          <span class="chip border-accent-500/30 bg-white dark:bg-slate-900">{i}</span>
+        ))
+      }
+    </div>
+  </div>
+</section>

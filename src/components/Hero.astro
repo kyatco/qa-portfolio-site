@@ -1,0 +1,57 @@
+---
+import { profile, stats } from '../data/profile';
+---
+
+<section id="top" class="section pt-16 pb-12 sm:pt-24">
+  <div class="grid items-center gap-12 lg:grid-cols-[1.3fr_1fr]">
+    <div>
+      <p class="eyebrow">{profile.title} · {profile.location}</p>
+      <h1 class="mt-3 text-4xl font-extrabold tracking-tight text-slate-900 sm:text-6xl dark:text-white">
+        {profile.name}
+      </h1>
+      <p class="mt-5 max-w-xl text-lg leading-relaxed text-slate-600 dark:text-slate-400">
+        {profile.tagline}
+      </p>
+      <div class="mt-8 flex flex-wrap gap-3">
+        <a href="#lab" class="btn btn-primary">
+          <svg class="h-4 w-4" viewBox="0 0 24 24" fill="currentColor"><path d="M8 5v14l11-7z" /></svg>
+          Try my Automation Lab
+        </a>
+        <a href={profile.linkedin} target="_blank" rel="noopener" class="btn btn-ghost">LinkedIn</a>
+        <a href="#contact" class="btn btn-ghost">Contact</a>
+      </div>
+    </div>
+
+    <!-- Terminal-style card: a nod to what the Lab does -->
+    <div
+      class="overflow-hidden rounded-2xl border border-slate-800 bg-slate-900 font-mono text-[13px] leading-6 text-slate-300 shadow-xl"
+      aria-hidden="true"
+    >
+      <div class="flex items-center gap-1.5 border-b border-slate-800 px-4 py-3">
+        <span class="h-3 w-3 rounded-full bg-red-400/80"></span>
+        <span class="h-3 w-3 rounded-full bg-yellow-400/80"></span>
+        <span class="h-3 w-3 rounded-full bg-green-400/80"></span>
+        <span class="ml-3 text-xs text-slate-500">npx playwright test --project=web</span>
+      </div>
+      <div class="px-4 py-4">
+        <p><span class="text-accent-400">✓</span> login › valid user can sign in <span class="text-slate-500">(1.1s)</span></p>
+        <p><span class="text-accent-400">✓</span> search › filter by category <span class="text-slate-500">(0.9s)</span></p>
+        <p><span class="text-accent-400">✓</span> cart › add item updates badge <span class="text-slate-500">(1.4s)</span></p>
+        <p><span class="text-accent-400">✓</span> checkout › pay with bank transfer <span class="text-slate-500">(2.6s)</span></p>
+        <p><span class="text-accent-400">✓</span> api › POST /users/login returns token <span class="text-slate-500">(0.3s)</span></p>
+        <p class="mt-3 text-slate-400"><span class="text-accent-400">5 passed</span> (6.3s)</p>
+      </div>
+    </div>
+  </div>
+
+  <dl class="mt-16 grid grid-cols-2 gap-4 sm:grid-cols-4">
+    {
+      stats.map((s) => (
+        <div class="card p-5">
+          <dt class="text-xs text-slate-500 dark:text-slate-400">{s.label}</dt>
+          <dd class="mt-1 text-2xl font-bold text-slate-900 dark:text-white">{s.value}</dd>
+        </div>
+      ))
+    }
+  </dl>
+</section>

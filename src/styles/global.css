@@ -1,0 +1,57 @@
+@import "tailwindcss";
+
+/* Dark mode follows the `.dark` class on <html> (set by the theme toggle / system preference). */
+@custom-variant dark (&:where(.dark, .dark *));
+
+@theme {
+  --font-sans: "Inter", ui-sans-serif, system-ui, -apple-system, "Segoe UI", sans-serif;
+  --font-mono: "JetBrains Mono", ui-monospace, SFMono-Regular, Menlo, monospace;
+
+  --color-accent-50: #effcf9;
+  --color-accent-100: #c8f4ea;
+  --color-accent-400: #2dd4b3;
+  --color-accent-500: #14b897;
+  --color-accent-600: #0d9479;
+  --color-accent-700: #0f7663;
+}
+
+html {
+  scroll-behavior: smooth;
+  scroll-padding-top: 5rem;
+}
+
+body {
+  @apply bg-slate-50 text-slate-700 antialiased dark:bg-slate-950 dark:text-slate-300;
+}
+
+.section {
+  @apply mx-auto max-w-5xl px-4 py-20 sm:px-6;
+}
+
+.eyebrow {
+  @apply font-mono text-xs font-semibold tracking-widest text-accent-600 uppercase dark:text-accent-400;
+}
+
+.heading {
+  @apply mt-2 text-3xl font-bold tracking-tight text-slate-900 sm:text-4xl dark:text-white;
+}
+
+.card {
+  @apply rounded-2xl border border-slate-200 bg-white p-6 shadow-sm dark:border-slate-800 dark:bg-slate-900;
+}
+
+.chip {
+  @apply inline-flex items-center rounded-full border border-slate-200 bg-slate-100 px-2.5 py-0.5 text-xs font-medium text-slate-700 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-300;
+}
+
+.btn {
+  @apply inline-flex items-center gap-2 rounded-lg px-4 py-2.5 text-sm font-semibold transition focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent-500;
+}
+
+.btn-primary {
+  @apply bg-accent-600 text-white hover:bg-accent-700;
+}
+
+.btn-ghost {
+  @apply border border-slate-300 text-slate-800 hover:bg-slate-100 dark:border-slate-700 dark:text-slate-100 dark:hover:bg-slate-800;
+}

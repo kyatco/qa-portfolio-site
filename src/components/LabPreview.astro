@@ -1,0 +1,37 @@
+---
+import { labSuites } from '../data/profile';
+---
+
+<!-- Placeholder for the interactive Automation Lab (built in Phase 4). -->
+<section id="lab" class="section">
+  <p class="eyebrow">Automation Lab</p>
+  <h2 class="heading">Don't take my word for it. Run my tests.</h2>
+  <p class="mt-4 max-w-2xl text-lg text-slate-600 dark:text-slate-400">
+    Pick a suite and run real Playwright and Maestro tests in Docker on GitHub Actions, then open the
+    report: traces, screenshots, and video.
+  </p>
+
+  <div class="mt-10 grid gap-6 md:grid-cols-3">
+    {
+      labSuites.map((s) => (
+        <div class="card flex flex-col">
+          <div class="flex items-center justify-between">
+            <h3 class="text-lg font-semibold text-slate-900 dark:text-white">{s.name}</h3>
+            <span class="chip font-mono">{s.tool}</span>
+          </div>
+          <p class="mt-3 flex-1 text-[15px]">{s.desc}</p>
+          <p class="mt-4 text-xs text-slate-500 dark:text-slate-400">Target: {s.target}</p>
+          <button
+            type="button"
+            disabled
+            class="btn btn-ghost mt-5 cursor-not-allowed justify-center opacity-60"
+            title="Live runs are coming soon"
+          >
+            <svg class="h-4 w-4" viewBox="0 0 24 24" fill="currentColor"><path d="M8 5v14l11-7z" /></svg>
+            Run — coming soon
+          </button>
+        </div>
+      ))
+    }
+  </div>
+</section>
