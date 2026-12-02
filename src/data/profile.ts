@@ -143,7 +143,7 @@ export const labSuites = [
     name: 'API',
     tool: 'Playwright request',
     target: 'Toolshop REST API',
-    desc: 'Auth, CRUD, schema validation, and negative tests against a Swagger-documented API.',
+    desc: 'Auth, products, carts, and invoices: response schema checks, negative cases, and error handling.',
     reportUrl: 'https://kyatco.github.io/playwright-api-tests/',
     repoUrl: 'https://github.com/kyatco/playwright-api-tests',
   },
