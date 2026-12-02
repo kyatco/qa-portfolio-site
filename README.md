@@ -44,12 +44,15 @@ The same Cloudflare Worker serves the site and a small API under `/api/*` (`work
 
 | Endpoint | What it does |
 |---|---|
-| `GET /api/lab` | Is any test run queued or running in any suite repo? |
-| `POST /api/run` | Turnstile check → 10-min per-visitor cooldown → **one run at a time** check → starts the suite's GitHub workflow |
+| `GET /api/lab` | Which suites have a queued or running run right now? |
+| `POST /api/run` | Turnstile check → 10-min cooldown per visitor per suite → **one run per suite** check → starts the suite's GitHub workflow |
+| `POST /api/cancel` | Cancels a Lab run, identified by its random run ID (push and nightly runs can't be cancelled) |
 | `GET /api/status` | Live steps and log tail of a Lab run; when finished, its result (from the run's `lab-summary` annotation) and a link to that run's report |
 
-**One run at a time:** before starting a run, all three test repos are checked for queued or in-progress runs (Lab,
-push, or nightly). If one exists, the request is refused and every Run button is disabled until it finishes.
+**Parallel suites, one run per suite:** Web, API, and Mobile can run at the same time, but each suite runs one at a
+time (no queueing). Before starting a run, that suite's repo is checked for queued or in-progress runs (Lab, push, or
+nightly); if one exists, the request is refused and only that suite's Run button is disabled. Each card shows its
+own live steps, log tail, **Cancel run** button, and result.
 
 ### Local development
 
