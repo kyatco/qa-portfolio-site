@@ -66,6 +66,6 @@ Set `LAB_MOCK=1` in `.dev.vars` to simulate runs (steps, live log, pass/fail res
 |---|---|---|
 | `GITHUB_TOKEN` | Secret | Fine-grained token: the 3 test repos, **Actions: Read and write** only |
 | `TURNSTILE_SECRET` | Secret | Turnstile widget secret key |
-| `PUBLIC_TURNSTILE_SITE_KEY` | Build variable | Turnstile widget site key (public) |
+| `PUBLIC_TURNSTILE_SITE_KEY` | Build variable (optional) | Overrides the public site key committed in `LabPreview.astro`; localhost always uses the test key |
 
 Without `GITHUB_TOKEN` the site still works; the Lab shows "Live runs are being set up" with the Run buttons disabled.

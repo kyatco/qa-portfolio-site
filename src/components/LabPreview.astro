@@ -1,12 +1,13 @@
 ---
 import { labSuites } from '../data/profile';
 
-// Turnstile site key (public). Defaults to Cloudflare's official always-pass TEST key for local development;
-// set PUBLIC_TURNSTILE_SITE_KEY in the Cloudflare build settings for production.
-const turnstileSiteKey = import.meta.env.PUBLIC_TURNSTILE_SITE_KEY ?? '1x00000000000000000000AA';
+// Turnstile site keys are public (they appear in every visitor's page). The real key only works on the
+// widget's hostname, so localhost automatically uses Cloudflare's official always-pass TEST key instead.
+const turnstileSiteKey = import.meta.env.PUBLIC_TURNSTILE_SITE_KEY ?? '0x4AAAAAAGcVit6bdWjC31a4';
+const turnstileTestKey = '1x00000000000000000000AA';
 ---
 
-<section id="lab" class="section" data-turnstile-key={turnstileSiteKey}>
+<section id="lab" class="section" data-turnstile-key={turnstileSiteKey} data-turnstile-test-key={turnstileTestKey}>
   <p class="eyebrow">Automation Lab</p>
   <h2 class="heading">Run my tests.</h2>
   <p class="mt-4 max-w-2xl text-lg text-slate-600 dark:text-slate-400">
@@ -58,17 +59,28 @@ const turnstileSiteKey = import.meta.env.PUBLIC_TURNSTILE_SITE_KEY ?? '1x0000000
             </button>
           ) : (
             <div class="mt-5 flex flex-wrap items-center gap-3">
-              <select
-                class="lab-tag rounded-lg border border-slate-300 bg-white px-2 py-2 text-sm dark:border-slate-700 dark:bg-slate-900"
+              {/* Segmented control: Smoke | Full */}
+              <div
+                role="radiogroup"
                 aria-label={`${s.name} tests to run`}
+                class="inline-flex rounded-lg border border-slate-300 bg-slate-100 p-0.5 dark:border-slate-700 dark:bg-slate-800"
               >
-                <option value="smoke">Smoke</option>
-                <option value="all">Full</option>
-              </select>
+                {[{ v: 'smoke', t: 'Smoke' }, { v: 'all', t: 'Full' }].map((o, i) => (
+                  <label class="cursor-pointer">
+                    <input type="radio" name={`lab-tag-${s.key}`} value={o.v} checked={i === 0} class="lab-tag peer sr-only" />
+                    <span class="block rounded-md px-3 py-1.5 text-sm font-medium text-slate-600 transition peer-checked:bg-white peer-checked:text-slate-900 peer-checked:shadow-sm peer-focus-visible:outline-2 peer-focus-visible:outline-accent-500 dark:text-slate-400 dark:peer-checked:bg-slate-950 dark:peer-checked:text-white">
+                      {o.t}
+                    </span>
+                  </label>
+                ))}
+              </div>
               {s.key === 'web' && (
-                <label class="flex items-center gap-2 text-sm" title="Sign in as SauceDemo's problem_user, whose store has real defects">
-                  <input type="checkbox" class="lab-bug h-4 w-4 accent-accent-600" />
-                  Inject a bug
+                <label class="cursor-pointer" title="Sign in as SauceDemo's problem_user, whose store has real defects">
+                  <input type="checkbox" class="lab-bug peer sr-only" />
+                  <span class="inline-flex items-center gap-1.5 rounded-lg border border-slate-300 px-3 py-1.5 text-sm font-medium text-slate-600 transition peer-checked:border-red-400 peer-checked:bg-red-50 peer-checked:text-red-700 peer-focus-visible:outline-2 peer-focus-visible:outline-accent-500 dark:border-slate-700 dark:text-slate-400 dark:peer-checked:border-red-500/60 dark:peer-checked:bg-red-500/10 dark:peer-checked:text-red-300">
+                    <svg class="h-3.5 w-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" d="M12 9v4m0 4h.01M10.3 3.9 1.8 18a2 2 0 0 0 1.7 3h17a2 2 0 0 0 1.7-3L13.7 3.9a2 2 0 0 0-3.4 0z" /></svg>
+                    Inject a bug
+                  </span>
                 </label>
               )}
               <button type="button" class="lab-run btn btn-primary ml-auto justify-center disabled:cursor-not-allowed disabled:opacity-50" disabled>
@@ -162,7 +174,7 @@ const turnstileSiteKey = import.meta.env.PUBLIC_TURNSTILE_SITE_KEY ?? '1x0000000
     const w = window as unknown as { turnstile?: any; onLabTurnstile?: () => void };
     w.onLabTurnstile = () => {
       turnstileId = w.turnstile.render('#lab-turnstile', {
-        sitekey: lab.dataset.turnstileKey,
+        sitekey: /^(localhost|127\.0\.0\.1)$/.test(location.hostname) ? lab.dataset.turnstileTestKey : lab.dataset.turnstileKey,
         appearance: 'interaction-only',
         callback: (t: string) => (turnstileToken = t),
         'expired-callback': () => (turnstileToken = ''),
@@ -293,7 +305,7 @@ const turnstileSiteKey = import.meta.env.PUBLIC_TURNSTILE_SITE_KEY ?? '1x0000000
 
   async function startRun(card: HTMLElement) {
     const suite = card.dataset.suite as Suite;
-    const tagKey = card.querySelector<HTMLSelectElement>('.lab-tag')!.value;
+    const tagKey = card.querySelector<HTMLInputElement>('.lab-tag:checked')?.value ?? 'smoke';
     const injectBug = card.querySelector<HTMLInputElement>('.lab-bug')?.checked ?? false;
     const label = `${SUITE_NAMES[suite]} · ${tagKey === 'smoke' ? 'Smoke' : 'Full'}${injectBug ? ' · bug injected' : ''}`;
 
