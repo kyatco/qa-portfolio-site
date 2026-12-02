@@ -325,7 +325,7 @@ const turnstileTestKey = '1x00000000000000000000AA';
   }
 
   const cancelBtn = (s: Suite) =>
-    `<button type="button" class="lab-cancel btn btn-ghost px-3 py-1.5 text-xs" data-cancel="${s}">■ Cancel run</button>`;
+    `<button type="button" class="lab-cancel btn btn-ghost shrink-0 whitespace-nowrap px-2.5 py-1 text-xs" data-cancel="${s}">■ Cancel</button>`;
 
   // ---------- Your runs ----------
   async function pollRun(s: Suite) {
@@ -348,7 +348,7 @@ const turnstileTestKey = '1x00000000000000000000AA';
         const keep = prev?.scrollTop ?? 0;
         setPanel(
           s,
-          `<div class="flex flex-wrap items-center justify-between gap-2"><p>▶️ <b>${t.label}</b>: ${what} ${st.startedAt ? `(${elapsed(st.startedAt)})` : ''}</p>${cancelBtn(s)}</div>` +
+          `<div class="flex items-start gap-3"><p class="min-w-0 flex-1">▶️ <b>${t.label}</b>: ${what} ${st.startedAt ? `(${elapsed(st.startedAt)})` : ''}</p>${cancelBtn(s)}</div>` +
             consoleHtml(s, t.label, st, false),
         );
         const body = panel(s).querySelector<HTMLElement>('.console-body');
@@ -406,13 +406,13 @@ const turnstileTestKey = '1x00000000000000000000AA';
       if (!res.ok) {
         const data = await res.json().catch(() => ({}));
         btn.disabled = false;
-        btn.textContent = '■ Cancel run';
+        btn.textContent = '■ Cancel';
         notice.innerHTML = `⚠️ ${esc((data as { error?: string }).error ?? 'Could not cancel the run.')}`;
       }
       // Polling picks up the "cancelled" result.
     } catch {
       btn.disabled = false;
-      btn.textContent = '■ Cancel run';
+      btn.textContent = '■ Cancel';
     }
   }
 
