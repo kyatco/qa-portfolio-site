@@ -185,6 +185,12 @@ const turnstileTestKey = '1x00000000000000000000AA';
     s.async = true;
     document.head.appendChild(s);
   }
+  /** Resolves with a Turnstile token, waiting up to `ms` for the (usually invisible) check to finish. */
+  async function getTurnstileToken(ms = 15000): Promise<string> {
+    const start = Date.now();
+    while (!turnstileToken && Date.now() - start < ms) await new Promise((r) => setTimeout(r, 250));
+    return turnstileToken;
+  }
   function resetTurnstile() {
     const w = window as unknown as { turnstile?: any };
     turnstileToken = '';
@@ -312,12 +318,18 @@ const turnstileTestKey = '1x00000000000000000000AA';
     buttons.forEach((b) => (b.disabled = true));
     showingResult = false;
     resultBox.className = 'hidden';
+    if (!turnstileToken) setStatus('🛡️ Verifying you\'re human…');
+    const token = await getTurnstileToken();
+    if (!token) {
+      setStatus('⚠️ The bot check couldn\'t complete. An ad or script blocker may be blocking Cloudflare Turnstile; please allow it or try another browser, then press Run again.');
+      return setButtons();
+    }
     setStatus(`▶️ <b>${label}</b>: starting…`);
     try {
       const res = await fetch('/api/run', {
         method: 'POST',
         headers: { 'content-type': 'application/json' },
-        body: JSON.stringify({ suite, tag: TAGS[suite][tagKey], injectBug, turnstileToken }),
+        body: JSON.stringify({ suite, tag: TAGS[suite][tagKey], injectBug, turnstileToken: token }),
       });
       const data = await res.json();
       if (!res.ok) {
