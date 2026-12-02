@@ -69,7 +69,7 @@ Mobile. The value lives in one place, **`wrangler.jsonc`**:
 2. Commit and push. Cloudflare redeploys in about a minute, and the new cooldown applies from then on
 
 The visitor's message updates automatically ("You can start one web run per hour.", "…per 30 minutes.", and so on), and
-each card shows a live countdown ("⏳ Next Web run available in 59:42") until that suite's Run button re-enables.
+each card shows one live countdown line ("⏳ One Web run per hour · next run in 59:42") until that suite's Run button re-enables.
 
 > - Don't change it in the Cloudflare dashboard: the value in `wrangler.jsonc` overwrites it on every deploy.
 > - Local development uses `COOLDOWN_SECONDS=0` from `.dev.vars` so you can test repeatedly.

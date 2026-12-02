@@ -176,16 +176,29 @@ const turnstileTestKey = '1x00000000000000000000AA';
   // ---------- Cooldown countdown (per visitor, per suite; the Worker reports the end time) ----------
   const COOLDOWN_KEY = 'lab-cooldown';
   const cooldownUntil: Partial<Record<Suite, number>> = (() => { try { return JSON.parse(localStorage.getItem(COOLDOWN_KEY) ?? '{}') ?? {}; } catch { return {}; } })();
-  const saveCooldown = () => { try { localStorage.setItem(COOLDOWN_KEY, JSON.stringify(cooldownUntil)); } catch {} };
+  const LEN_KEY = 'lab-cooldown-len';
+  const cooldownLen: Partial<Record<Suite, number>> = (() => { try { return JSON.parse(localStorage.getItem(LEN_KEY) ?? '{}') ?? {}; } catch { return {}; } })();
+  /** 3600 → "hour", 7200 → "2 hours", 1800 → "30 minutes" (matches the Worker's wording). */
+  const per = (sec: number) =>
+    sec % 3600 === 0 ? (sec === 3600 ? 'hour' : `${sec / 3600} hours`)
+      : sec % 60 === 0 ? (sec === 60 ? 'minute' : `${sec / 60} minutes`)
+      : `${sec} seconds`;
+  const saveCooldown = () => {
+    try {
+      localStorage.setItem(COOLDOWN_KEY, JSON.stringify(cooldownUntil));
+      localStorage.setItem(LEN_KEY, JSON.stringify(cooldownLen));
+    } catch {}
+  };
   const coolingDown = (s: Suite) => (cooldownUntil[s] ?? 0) > Date.now();
   const clock = (ms: number) => {
     const t = Math.max(0, Math.ceil(ms / 1000));
     const h = Math.floor(t / 3600), m = Math.floor((t % 3600) / 60), sec = t % 60;
     return h ? `${h}:${String(m).padStart(2, '0')}:${String(sec).padStart(2, '0')}` : `${m}:${String(sec).padStart(2, '0')}`;
   };
-  function startCooldown(s: Suite, seconds: number) {
+  function startCooldown(s: Suite, seconds: number, length?: number) {
     if (!seconds || seconds <= 0) return;
     cooldownUntil[s] = Date.now() + seconds * 1000;
+    if (length) cooldownLen[s] = length;
     saveCooldown();
     tickCooldowns();
   }
@@ -196,13 +209,16 @@ const turnstileTestKey = '1x00000000000000000000AA';
       const el = card(s).querySelector<HTMLElement>('.lab-cooldown')!;
       const left = (cooldownUntil[s] ?? 0) - Date.now();
       if (left > 0 && !tracking[s]) {
-        el.textContent = `⏳ Next ${NAMES[s]} run available in ${clock(left)}`;
+        const len = cooldownLen[s];
+        el.textContent = len
+          ? `⏳ One ${NAMES[s]} run per ${per(len)} · next run in ${clock(left)}`
+          : `⏳ Next ${NAMES[s]} run available in ${clock(left)}`;
         el.classList.remove('hidden');
       } else if (!el.classList.contains('hidden')) {
         el.classList.add('hidden');
         el.textContent = '';
       }
-      if (left <= 0 && cooldownUntil[s]) { delete cooldownUntil[s]; changed = true; }
+      if (left <= 0 && cooldownUntil[s]) { delete cooldownUntil[s]; delete cooldownLen[s]; changed = true; }
     }
     if (changed) saveCooldown();
     setButtons();
@@ -500,16 +516,17 @@ const turnstileTestKey = '1x00000000000000000000AA';
       resetTurnstile();
       if (!res.ok) {
         if (res.status === 429 && data.retryAfter) {
-          // Cooldown: show it as a live countdown instead of a static message
-          setPanel(s, `<p>⏳ ${esc(data.error ?? 'Please wait before starting another run.')}</p>`);
-          startCooldown(s, data.retryAfter);
+          // Cooldown: the countdown line under the controls says it all (no second message);
+          // keep any finished result on the card, otherwise clear the "Verifying…" text.
+          if (!showingResult[s]) setPanel(s, null);
+          startCooldown(s, data.retryAfter, data.cooldownSeconds);
           return;
         }
         setPanel(s, `<p>⚠️ ${esc(data.error ?? 'Could not start the run.')} ${data.active?.url ? link(data.active.url, 'Watch the current run ↗') : ''}</p>`);
         if (res.status === 409) busy[s] = data.active ?? busy[s];
         return setButtons();
       }
-      if (data.cooldownSeconds) startCooldown(s, data.cooldownSeconds);
+      if (data.cooldownSeconds) startCooldown(s, data.cooldownSeconds, data.cooldownSeconds);
       tracking[s] = { runId: data.runId, label };
       save();
       setButtons();
