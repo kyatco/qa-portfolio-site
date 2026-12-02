@@ -190,15 +190,34 @@ async function verifyTurnstile(env: Env, token: unknown, ip: string | null): Pro
   if (!env.TURNSTILE_SECRET) return []; // not configured (local dev without secret)
   if (typeof token !== 'string' || !token) return ['missing-input-response'];
   const form = new FormData();
-  form.append('secret', env.TURNSTILE_SECRET);
+  form.append('secret', cleanSecret(env.TURNSTILE_SECRET));
   form.append('response', token);
   if (ip) form.append('remoteip', ip);
   const res = await fetch('https://challenges.cloudflare.com/turnstile/v0/siteverify', { method: 'POST', body: form });
   const data = (await res.json()) as { success: boolean; 'error-codes'?: string[]; hostname?: string };
   if (data.success === true) return [];
   console.warn('Turnstile rejected', { codes: data['error-codes'], hostname: data.hostname });
-  return data['error-codes']?.length ? data['error-codes'] : ['unknown'];
+  const codes = data['error-codes']?.length ? data['error-codes'] : ['unknown'];
+  if (codes.includes('invalid-input-secret')) codes.push(...secretHints(env.TURNSTILE_SECRET));
+  return codes;
 }
+
+/** Copy-paste often adds spaces, newlines, or quotes around a secret. */
+const cleanSecret = (v: string) => v.trim().replace(/^["']|["']$/g, '').trim();
+
+/** Describes what kind of value TURNSTILE_SECRET holds, without revealing it. */
+function secretHints(raw: string): string[] {
+  const v = cleanSecret(raw);
+  const hints: string[] = [];
+  if (raw !== v) hints.push('hint: had spaces/quotes (trimmed)');
+  if (v === SITE_KEY) hints.push('hint: TURNSTILE_SECRET is the SITE key, use the SECRET key');
+  else if (/^(github_pat_|ghp_)/.test(v)) hints.push('hint: TURNSTILE_SECRET looks like the GitHub token');
+  else if (!v.startsWith('0x')) hints.push('hint: a Turnstile secret starts with 0x');
+  else if (v.length < 30) hints.push(`hint: too short for a secret key (${v.length} chars)`);
+  else hints.push('hint: right format, but not a valid secret for any widget; re-copy it from Turnstile');
+  return hints;
+}
+const SITE_KEY = '0x4AAAAAAGcVit6bdWjC31a4'; // public, same as in LabPreview.astro
 
 /** 3600 → "hour", 7200 → "2 hours", 600 → "10 minutes", 90 → "90 seconds". */
 const describeDuration = (sec: number) => {
