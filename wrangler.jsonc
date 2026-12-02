@@ -18,6 +18,8 @@
     // Only /api/* reaches the Worker code; everything else is served straight from dist/
     "run_worker_first": ["/api/*"]
   },
+  // Don't delete variables added in the dashboard on deploy (secrets are always kept; this also keeps Text vars)
+  "keep_vars": true,
   "vars": {
     "GITHUB_OWNER": "kyatco",
     "COOLDOWN_SECONDS": "600"
