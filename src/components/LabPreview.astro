@@ -284,7 +284,7 @@ const turnstileTestKey = '1x00000000000000000000AA';
         const a = busy[s];
         if (a) {
           const who = a.kind === 'lab' ? 'a visitor' : a.kind === 'nightly' ? 'the nightly schedule' : `a ${a.kind}`;
-          setPanel(s, `<p>⏳ A ${NAMES[s]} run started by ${who} is in progress (${elapsed(a.startedAt)}). ${link(a.url, 'Watch on GitHub ↗')}</p>`);
+          setPanel(s, `<p>⏳ ${/^[AEIOU]/.test(NAMES[s]) ? 'An' : 'A'} ${NAMES[s]} run started by ${who} is in progress (${elapsed(a.startedAt)}). ${link(a.url, 'Watch on GitHub ↗')}</p>`);
         } else {
           setPanel(s, null);
         }
