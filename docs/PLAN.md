@@ -269,7 +269,7 @@ maestro-mobile-tests/     flows/, scripts/get-apk.sh, .github/workflows/ (Androi
 | **4. Lab API + UI** | Worker (run/status/progress), Turnstile, rate limiting, Lab pane with progress + report viewer | 3–4 days |
 | **5. Own SUT** | Demo fintech web app + API + Android APK, tests repointed, "inject bug" flag | 4–6 days |
 | **6. Polish** | Allure combined report, recent-runs table, code viewer, SEO, analytics (CF Web Analytics, free) | 2 days |
-| **7. AI in QA** | "Explain this failure" (Workers AI), Toolshop Assistant + AI eval suite, AI case studies (see §13 and `AI-LEARNING-PLAN.md`) | built alongside the 12-week learning plan |
+| **7. AI in QA** | "Explain this failure" (Workers AI), Toolshop Assistant + AI eval suite, AI case studies (see §13 and `AI-LEARNING-PLAN.md`) | built alongside the 13-week learning plan |
 
 **MVP = Phases 0–4** (portfolio + live Web/API/Mobile runs against practice targets).
 

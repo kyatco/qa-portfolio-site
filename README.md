@@ -26,7 +26,7 @@ folder (`dist/`) is set in `wrangler.jsonc`, and the Node version (22) in `.node
 
 - [docs/GUIDE.md](docs/GUIDE.md): step-by-step build guide and progress
 - [docs/PLAN.md](docs/PLAN.md): architecture and roadmap
-- [docs/AI-LEARNING-PLAN.md](docs/AI-LEARNING-PLAN.md): 12-week AI-in-QA learning plan
+- [docs/AI-LEARNING-PLAN.md](docs/AI-LEARNING-PLAN.md): 13-week AI-in-QA learning plan (incl. Playwright MCP vs CLI + skills)
 
 ## Related repositories
 
