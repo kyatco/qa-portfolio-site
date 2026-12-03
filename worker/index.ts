@@ -170,7 +170,11 @@ async function logTail(env: Env, suite: SuiteKey, jobId: number, lines = 30): Pr
 /** Steps, log tail, report readiness, and the result summary the suite posts as a `lab-summary` annotation. */
 async function runDetails(env: Env, suite: SuiteKey, run: Run) {
   const { jobs } = (await gh(env, `${repoPath(env, suite)}/actions/runs/${run.id}/jobs`)) as { jobs: Job[] };
-  const testJob = jobs.find((j) => j.name !== 'publish-report') ?? jobs[0];
+  // The test job, ignoring jobs skipped in this run (e.g. mobile's iOS job on an Android-only Lab run).
+  const testJob =
+    jobs.find((j) => j.name !== 'publish-report' && j.conclusion !== 'skipped') ??
+    jobs.find((j) => j.name !== 'publish-report') ??
+    jobs[0];
   const publishJob = jobs.find((j) => j.name === 'publish-report');
   const steps = (testJob?.steps ?? [])
     .filter((s) => !HIDDEN_STEPS.test(s.name))
