@@ -30,3 +30,6 @@ pnpm-debug.log*
 .dev.vars
 .dev.vars.*
 !.dev.vars.example
+docs/PROJECT-GUIDE.md
+# Personal learning notes (local only, not published)
+docs/PROJECT-GUIDE.md
