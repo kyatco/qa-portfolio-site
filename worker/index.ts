@@ -25,10 +25,11 @@ export interface Env {
 
 type SuiteKey = 'web' | 'api' | 'mobile';
 
-const SUITES: Record<SuiteKey, { repo: string; tags: string[]; injectBug: boolean }> = {
+const SUITES: Record<SuiteKey, { repo: string; tags: string[]; injectBug: boolean; platforms?: string[] }> = {
   web: { repo: 'playwright-web-tests', tags: ['all', '@smoke', '@regression'], injectBug: true },
   api: { repo: 'playwright-api-tests', tags: ['all', '@smoke', '@regression'], injectBug: false },
-  mobile: { repo: 'maestro-mobile-tests', tags: ['all', 'smoke', 'regression'], injectBug: false },
+  // First platform is the default. The workflow runs only the chosen platform's job.
+  mobile: { repo: 'maestro-mobile-tests', tags: ['all', 'smoke', 'regression'], injectBug: false, platforms: ['android', 'ios', 'both'] },
 };
 const WORKFLOW = 'tests.yml';
 const ACTIVE = new Set(['queued', 'in_progress', 'waiting', 'requested', 'pending']);
@@ -167,37 +168,62 @@ async function logTail(env: Env, suite: SuiteKey, jobId: number, lines = 30): Pr
   }
 }
 
+type Summary = { status?: string; passed: number; failed: number; skipped?: number; failures?: { title?: string; name?: string; error?: string }[] };
+const jobLabel = (name: string) => (name === 'ios' ? 'iOS' : name === 'android' ? 'Android' : name);
+
+/** The result summary a test job posts as a `lab-summary` annotation (null if missing or malformed). */
+async function jobSummary(env: Env, suite: SuiteKey, jobId: number): Promise<Summary | null> {
+  const notes = (await gh(env, `${repoPath(env, suite)}/check-runs/${jobId}/annotations`)) as Array<{ title: string; message: string }>;
+  const note = notes.find((a) => a.title === 'lab-summary');
+  if (!note) return null;
+  try {
+    return JSON.parse(note.message) as Summary;
+  } catch {
+    return null;
+  }
+}
+
 /** Steps, log tail, report readiness, and the result summary the suite posts as a `lab-summary` annotation. */
 async function runDetails(env: Env, suite: SuiteKey, run: Run) {
   const { jobs } = (await gh(env, `${repoPath(env, suite)}/actions/runs/${run.id}/jobs`)) as { jobs: Job[] };
-  // The test job, ignoring jobs skipped in this run (e.g. mobile's iOS job on an Android-only Lab run).
+  // Test jobs that run in this run (mobile skips the platform that wasn't chosen; "both" runs two).
+  const ran = jobs.filter((j) => j.name !== 'publish-report' && j.conclusion !== 'skipped');
+  // Progress follows the job still working, so a two-platform run shows the slower one.
   const testJob =
-    jobs.find((j) => j.name !== 'publish-report' && j.conclusion !== 'skipped') ??
+    ran.find((j) => j.status !== 'completed') ??
+    ran[ran.length - 1] ??
     jobs.find((j) => j.name !== 'publish-report') ??
     jobs[0];
+  const multi = ran.length > 1;
   const publishJob = jobs.find((j) => j.name === 'publish-report');
   const steps = (testJob?.steps ?? [])
     .filter((s) => !HIDDEN_STEPS.test(s.name))
     .map((s) => ({ name: s.name, status: s.status, conclusion: s.conclusion }));
-  const step = steps.find((s) => s.status === 'in_progress')?.name ?? null;
+  const active = steps.find((s) => s.status === 'in_progress')?.name ?? null;
+  const step = active && multi ? `${jobLabel(testJob.name)}: ${active}` : active;
   const log = testJob && testJob.status !== 'queued' ? await logTail(env, suite, testJob.id) : null;
 
-  let summary: unknown = null;
-  if (testJob?.status === 'completed') {
-    const notes = (await gh(env, `${repoPath(env, suite)}/check-runs/${testJob.id}/annotations`)) as Array<{
-      title: string;
-      message: string;
-    }>;
-    const note = notes.find((a) => a.title === 'lab-summary');
-    if (note) {
-      try {
-        summary = JSON.parse(note.message);
-      } catch {
-        /* ignore malformed summary */
-      }
-    }
+  // One summary per finished test job; a two-platform run adds them up and labels each failure.
+  const summaries = (
+    await Promise.all(ran.filter((j) => j.status === 'completed').map(async (j) => ({ job: j, sum: await jobSummary(env, suite, j.id) })))
+  ).filter((x): x is { job: Job; sum: Summary } => x.sum !== null);
+  let summary: Summary | null = null;
+  if (summaries.length === 1 && !multi) summary = summaries[0].sum;
+  else if (summaries.length) {
+    summary = {
+      status: summaries.some((x) => x.sum.status === 'failed') ? 'failed' : 'passed',
+      passed: summaries.reduce((n, x) => n + (x.sum.passed ?? 0), 0),
+      failed: summaries.reduce((n, x) => n + (x.sum.failed ?? 0), 0),
+      skipped: summaries.reduce((n, x) => n + (x.sum.skipped ?? 0), 0),
+      failures: summaries.flatMap((x) =>
+        (x.sum.failures ?? []).map((f) => ({ ...f, title: `[${jobLabel(x.job.name)}] ${f.title ?? f.name ?? ''}` })),
+      ),
+    };
   }
   const reportReady = publishJob?.status === 'completed' && publishJob.conclusion === 'success';
+  // Cache-buster: GitHub Pages caches for ~10 min, so tie the link to this run.
+  // The iOS report is published under /ios/ (mobile suite).
+  const reportFor = (j: Job | undefined) => `${REPORT_URL[suite]}${j?.name === 'ios' ? 'ios/' : ''}?run=${run.id}`;
   return {
     step,
     steps,
@@ -205,8 +231,9 @@ async function runDetails(env: Env, suite: SuiteKey, run: Run) {
     jobUrl: testJob?.html_url ?? run.html_url,
     summary,
     reportReady,
-    // Cache-buster: GitHub Pages caches for ~10 min, so tie the link to this run.
-    reportUrl: reportReady ? `${REPORT_URL[suite]}?run=${run.id}` : null,
+    reportUrl: reportReady ? reportFor(multi ? ran[0] : testJob) : null,
+    // Two-platform run: one report link per platform
+    reports: reportReady && multi ? ran.map((j) => ({ label: jobLabel(j.name), url: reportFor(j) })) : undefined,
   };
 }
 
@@ -256,7 +283,7 @@ const describeDuration = (sec: number) => {
 // ---------- handlers ----------
 
 async function handleRun(request: Request, env: Env) {
-  let body: { suite?: unknown; tag?: unknown; injectBug?: unknown; turnstileToken?: unknown };
+  let body: { suite?: unknown; tag?: unknown; injectBug?: unknown; platform?: unknown; turnstileToken?: unknown };
   try {
     body = await request.json();
   } catch {
@@ -267,6 +294,10 @@ async function handleRun(request: Request, env: Env) {
   const cfg = SUITES[suite];
   const tag = typeof body.tag === 'string' && cfg.tags.includes(body.tag) ? body.tag : 'all';
   const injectBug = cfg.injectBug && body.injectBug === true;
+  // Unknown or missing platform → the suite's default (first) platform
+  const platform = cfg.platforms
+    ? typeof body.platform === 'string' && cfg.platforms.includes(body.platform) ? body.platform : cfg.platforms[0]
+    : undefined;
 
   const ip = request.headers.get('cf-connecting-ip');
   const turnstileErrors = await verifyTurnstile(env, body.turnstileToken, ip);
@@ -291,12 +322,13 @@ async function handleRun(request: Request, env: Env) {
   const runId = `${Date.now().toString(36)}${crypto.randomUUID().slice(0, 4)}`;
   const inputs: Record<string, string | boolean> = { tag, run_id: runId };
   if (cfg.injectBug) inputs.inject_bug = injectBug;
+  if (platform) inputs.platform = platform;
   await gh(env, `${repoPath(env, suite)}/actions/workflows/${WORKFLOW}/dispatches`, {
     method: 'POST',
     body: JSON.stringify({ ref: 'main', inputs }),
   });
 
-  return json({ runId, suite, tag, injectBug, cooldownSeconds: cooldown }, 202);
+  return json({ runId, suite, tag, injectBug, platform, cooldownSeconds: cooldown }, 202);
 }
 
 async function handleCancel(request: Request, env: Env) {
@@ -337,7 +369,7 @@ async function handleStatus(url: URL, env: Env) {
 // ---------- local mock (LAB_MOCK=1): simulates a run's lifecycle for UI development ----------
 const MOCK_STEPS = ['Checkout', 'Build test image', 'Run Playwright (specs + BDD) in Docker', 'Fix report file ownership', 'Summary', 'Upload HTML report'];
 function mockStatus(runId: string, suite: SuiteKey) {
-  const [ts, flag] = runId.split('_');
+  const [ts, flag, plat] = runId.split('_');
   const t = (Date.now() - parseInt(ts, 36)) / 1000;
   const bug = flag === 'b';
   if (t < 3) return { state: 'starting' };
@@ -356,7 +388,8 @@ function mockStatus(runId: string, suite: SuiteKey) {
     state: 'completed',
     conclusion: bug ? 'failure' : 'success',
     reportReady: true,
-    reportUrl: `${REPORT_URL[suite]}?run=mock`,
+    reportUrl: `${REPORT_URL[suite]}${plat === 'ios' ? 'ios/' : ''}?run=mock`,
+    reports: plat === 'both' ? [{ label: 'Android', url: `${REPORT_URL[suite]}?run=mock` }, { label: 'iOS', url: `${REPORT_URL[suite]}ios/?run=mock` }] : undefined,
     summary: bug
       ? { status: 'failed', passed: 4, failed: 2, skipped: 0, failures: [{ title: 'Products › sort by price low → high', error: 'Error: expect(received).toEqual(expected)' }, { title: 'Products › product details match the list', error: 'Error: expect(locator).toHaveText(expected) failed' }] }
       : { status: 'passed', passed: 9, failed: 0, skipped: 0, failures: [] },
@@ -366,9 +399,10 @@ async function handleMock(request: Request, url: URL, env: Env) {
   if (url.pathname === '/api/lab') return json({ suites: { web: null, api: null, mobile: null }, cooldowns: { web: null, api: null, mobile: null }, cooldownSeconds: Number(env.COOLDOWN_SECONDS ?? 0) });
   if (url.pathname === '/api/cancel') return json({ cancelling: true }, 202);
   if (url.pathname === '/api/run' && request.method === 'POST') {
-    const body = (await request.json()) as { suite?: string; injectBug?: boolean };
+    const body = (await request.json()) as { suite?: string; injectBug?: boolean; platform?: string };
     if (!isSuite(body.suite)) return json({ error: 'Unknown suite' }, 400);
-    return json({ runId: `${Date.now().toString(36)}_${body.injectBug ? 'b' : 'n'}`, suite: body.suite, cooldownSeconds: Number(env.COOLDOWN_SECONDS ?? 0) }, 202);
+    const plat = body.suite === 'mobile' && (body.platform === 'ios' || body.platform === 'both') ? body.platform : 'android';
+    return json({ runId: `${Date.now().toString(36)}_${body.injectBug ? 'b' : 'n'}_${plat}`, suite: body.suite, cooldownSeconds: Number(env.COOLDOWN_SECONDS ?? 0) }, 202);
   }
   if (url.pathname === '/api/status') {
     const suite = url.searchParams.get('suite');
