@@ -135,7 +135,7 @@ export const labSuites = [
     name: 'Web',
     tool: 'Playwright + TypeScript',
     target: 'SauceDemo store',
-    desc: 'Login, sorting, cart, and checkout flows with Page Objects, BDD features, traces, and video.',
+    desc: 'Login, sorting, cart, and checkout flows with Page Objects and BDD features. Failed tests keep a trace, screenshot, and video.',
     reportUrl: 'https://kyatco.github.io/playwright-web-tests/',
     repoUrl: 'https://github.com/kyatco/playwright-web-tests',
   },
