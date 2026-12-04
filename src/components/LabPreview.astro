@@ -25,14 +25,13 @@ const turnstileTestKey = '1x00000000000000000000AA';
   </p>
   <div id="lab-turnstile" class="mt-3 min-h-0"></div>
 
-  {/* Each card spans 7 rows of a shared grid (subgrid), so the bands line up across cards in a row:
-      header · description · target · links · options · Run · run panel. Every band is always rendered
-      (empty if unused) and never display:none, or the rows would shift. Vertical spacing between cards is
-      mb-6, not a row gap: a subgrid adds part of the parent's row gap inside its first and last rows. */}
-  <div class="mt-6 grid grid-cols-1 gap-x-6 sm:grid-cols-2">
+  {/* Idle: cards in a row stretch to the same height, and the description (flex-1) takes the extra space,
+      so the Run buttons line up at the bottom. While a card shows a cooldown or a run, the .lab-grid rules at
+      the end of this file give that card and its row partner natural heights, so it doesn't stretch its neighbour. */}
+  <div class="lab-grid mt-6 grid grid-cols-1 gap-6 sm:grid-cols-2">
     {
       labSuites.map((s) => (
-        <div class:list={['card row-span-7 mb-6 grid min-w-0 grid-rows-subgrid gap-0', s.placeholder && 'border-dashed']} data-suite={s.placeholder ? undefined : s.key}>
+        <div class:list={['card flex min-w-0 flex-col', s.placeholder && 'border-dashed']} data-suite={s.placeholder ? undefined : s.key}>
           <div class="flex items-center justify-between gap-2">
             <h3 class="text-lg font-semibold text-slate-900 dark:text-white">
               {s.name}
@@ -40,7 +39,7 @@ const turnstileTestKey = '1x00000000000000000000AA';
             </h3>
             <span class="chip font-mono">{s.tool}</span>
           </div>
-          <p class="mt-3 text-[15px]">{s.desc}</p>
+          <p class="mt-3 flex-1 text-[15px]">{s.desc}</p>
           <p class="mt-4 text-xs text-slate-500 dark:text-slate-400">
             Target: {s.target}
             {s.key === 'mobile' && <span> · takes about 8–10 minutes</span>}
@@ -617,3 +616,15 @@ const turnstileTestKey = '1x00000000000000000000AA';
   tickCooldowns();
   loadTurnstile();
 </script>
+
+<style is:global>
+  /* A card showing a cooldown or a run keeps its natural height, and so does the other card in its row
+     (two columns: cards 1+2, 3+4...). Other rows keep their equal heights. */
+  .lab-grid > :nth-child(odd):has(.lab-panel:not(.hidden), .lab-cooldown:not(.hidden)),
+  .lab-grid > :nth-child(odd):has(.lab-panel:not(.hidden), .lab-cooldown:not(.hidden)) + *,
+  .lab-grid > :nth-child(even):has(.lab-panel:not(.hidden), .lab-cooldown:not(.hidden)),
+  .lab-grid > :nth-child(odd):has(+ * .lab-panel:not(.hidden)),
+  .lab-grid > :nth-child(odd):has(+ * .lab-cooldown:not(.hidden)) {
+    align-self: start;
+  }
+</style>
